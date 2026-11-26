@@ -54,7 +54,7 @@
   What problem does it solve?
   The length of the description should be roughly proportional to the changes made.
 
-  If there were any important design decisions made, then please explaine the rationale here.
+  If there were any important design decisions made, then please explain the rationale here.
   If it was relatively straightforward and there was really only one way to do it,
   then you do not need to explain that.
 
@@ -142,7 +142,7 @@
 - [ ] I have made sure to follow the [repository code standards](https://space-concordia-robotics.github.io/general/code-standards/)
   - [ ] I have formatted my code according to the project's style guidelines (`clang-format` for C++, `ruff` or your IDE's formatter for python)
   - [ ] I have used `clang-tidy` and `ruff`/`ty` to check my code and there are no new warnings
-- [ ] My PR is focused on one thing and does not change many disconnected things.
+- [ ] My PR is focused on one thing and does not change several disconnected things.
   <!--
     If you have a lot of changes to make to many different areas, then it is okay to open several PRs.
     For example, if you find a bug in something else while working on one thing, then open a separate PR for that bug fix.
