@@ -77,6 +77,11 @@ SDL3OpenGLRendererBackend::~SDL3OpenGLRendererBackend() {
         SDL_GL_DestroyContext(opengl_context);
 }
 
+void SDL3OpenGLRendererBackend::updateAssumedState() {
+    assumeFramebufferBinding(framebuffer);
+    assumeViewport(0, 0, this->getSize());
+}
+
 void SDL3OpenGLRendererBackend::resize(const mln::Size size) {
     swapContext();
 
@@ -109,7 +114,7 @@ void SDL3OpenGLRendererBackend::resize(const mln::Size size) {
     glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D, color_texture, 0);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth_stencil);
 
-    const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    [[maybe_unused]] const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     assert(status == GL_FRAMEBUFFER_COMPLETE);
 
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -118,19 +123,6 @@ void SDL3OpenGLRendererBackend::resize(const mln::Size size) {
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
     restoreContext();
-}
-
-void SDL3OpenGLRendererBackend::swapContext() {
-    previous_window = SDL_GL_GetCurrentWindow();
-    previous_context = SDL_GL_GetCurrentContext();
-
-    if (!SDL_GL_MakeCurrent(window, opengl_context))
-        throw std::runtime_error(SDL_GetError());
-}
-
-void SDL3OpenGLRendererBackend::restoreContext() const {
-    if (!SDL_GL_MakeCurrent(previous_window, previous_context))
-        throw std::runtime_error(SDL_GetError());
 }
 
 void SDL3OpenGLRendererBackend::activate() {
@@ -150,7 +142,15 @@ mln::gl::ProcAddress SDL3OpenGLRendererBackend::getExtensionFunctionPointer(cons
     return SDL_GL_GetProcAddress(name);
 }
 
-void SDL3OpenGLRendererBackend::updateAssumedState() {
-    assumeFramebufferBinding(framebuffer);
-    assumeViewport(0, 0, this->getSize());
+void SDL3OpenGLRendererBackend::swapContext() {
+    previous_window = SDL_GL_GetCurrentWindow();
+    previous_context = SDL_GL_GetCurrentContext();
+
+    if (!SDL_GL_MakeCurrent(window, opengl_context))
+        throw std::runtime_error(SDL_GetError());
+}
+
+void SDL3OpenGLRendererBackend::restoreContext() const {
+    if (!SDL_GL_MakeCurrent(previous_window, previous_context))
+        throw std::runtime_error(SDL_GetError());
 }

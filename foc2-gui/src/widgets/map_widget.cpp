@@ -24,44 +24,46 @@
 #include "foc2-gui/widgets/map/layers/aruco_detections_layer.hpp"
 #include "foc2-gui/widgets/map/layers/layer_manager.hpp"
 
-static std::optional<std::filesystem::path> cacheDirectory(const std::string& name) {
-    // TODO 2026-05-28 (Will Free): support like osx/windows at some point.
+namespace {
+    std::optional<std::filesystem::path> get_cache_directory(const std::string& name) {
+        // TODO 2026-05-28 (Will Free): support like osx/windows at some point.
 
-    // NOLINTNEXTLINE(*-mt-unsafe): this is fine, because we're not calling cacheDirectory in multithreaded code, and we immediately copy the value
-    if (const char* xdg = std::getenv("XDG_CACHE_HOME"))
-        return std::filesystem::path(xdg) / name;
-    // NOLINTNEXTLINE(*-mt-unsafe): this is fine, because we're not calling cacheDirectory in multithreaded code, and we immediately copy the value
-    if (const char* home = std::getenv("HOME"))
-        return std::filesystem::path(home) / ".cache" / name;
+        // NOLINTNEXTLINE(*-mt-unsafe): this is fine, because we're not calling cacheDirectory in multithreaded code, and we immediately copy the value
+        if (const char* xdg = std::getenv("XDG_CACHE_HOME"))
+            return std::filesystem::path(xdg) / name;
+        // NOLINTNEXTLINE(*-mt-unsafe): this is fine, because we're not calling cacheDirectory in multithreaded code, and we immediately copy the value
+        if (const char* home = std::getenv("HOME"))
+            return std::filesystem::path(home) / ".cache" / name;
 
-    return std::nullopt;
-}
-
-static std::optional<std::string> maptilerApiKey() {
-    // TODO 2026-08-10 (Will Free): add config
-    // TODO 2026-08-10 (Will Free): add other fallbacks
-
-    // NOLINTNEXTLINE(*-mt-unsafe): this is fine, because we're not calling getApiKey in multithreaded code, and we immediately copy the value
-    if (const char* apiKey = std::getenv("MAPTILER_API_KEY"))
-        return std::string(apiKey);
-    else
         return std::nullopt;
-}
-
-static std::string readFile(const std::string& filename) {
-    if (const auto file = std::ifstream(filename, std::ios::binary); file.good()) {
-        std::stringstream data;
-        data << file.rdbuf();
-        return data.str();
-    } else {
-        throw std::runtime_error(fmt::format("Cannot read file {}", filename));
     }
-}
 
-static std::string readStyleJson() {
-    static const auto STYLE_JSON_PATH = RESOURCES_DIR / "style.json";
+    std::optional<std::string> get_maptiler_api_key() {
+        // TODO 2026-08-10 (Will Free): add config
+        // TODO 2026-08-10 (Will Free): add other fallbacks
 
-    return readFile(STYLE_JSON_PATH);
+        // NOLINTNEXTLINE(*-mt-unsafe): this is fine, because we're not calling getApiKey in multithreaded code, and we immediately copy the value
+        if (const char* api_key = std::getenv("MAPTILER_API_KEY"))
+            return std::string(api_key);
+        else
+            return std::nullopt;
+    }
+
+    std::string read_file(const std::string& filename) {
+        if (const auto file = std::ifstream(filename, std::ios::binary); file.good()) {
+            std::stringstream data;
+            data << file.rdbuf();
+            return data.str();
+        } else {
+            throw std::runtime_error(fmt::format("Cannot read file {}", filename));
+        }
+    }
+
+    std::string read_style_json() {
+        static const auto STYLE_JSON_PATH = RESOURCES_DIR / "style.json";
+
+        return read_file(STYLE_JSON_PATH);
+    }
 }
 
 MapWidget::MapWidget(ImApplication& application)
@@ -80,7 +82,7 @@ static constexpr auto MAXIMUM_CACHE_SIZE = 2uL * 1024 * 1024 * 1024;
 void MapWidget::onInit() {
     to_ll_client = application.create_client<robot_localization::srv::ToLL>("/toLL");
 
-    const auto api_key = maptilerApiKey();
+    const auto api_key = get_maptiler_api_key();
     if (!api_key.has_value())
         throw std::runtime_error("Could not find api key for maptiler");
 
@@ -91,7 +93,7 @@ void MapWidget::onInit() {
         .withMaximumCacheSize(MAXIMUM_CACHE_SIZE)
         .withTileServerOptions(map_tiler_configuration);
 
-    if (const auto cache_directory = cacheDirectory(FOC2_PACKAGE_NAME); !cache_directory.has_value()) {
+    if (const auto cache_directory = get_cache_directory(FOC2_PACKAGE_NAME); !cache_directory.has_value()) {
         logger.error("Cannot use offline map cache: Could not find $XDG_CACHE_HOME or $HOME. you may be using an unsupported operating system.");
     } else {
         auto ec = std::error_code();
@@ -129,7 +131,7 @@ void MapWidget::onInit() {
 
     renderer_frontend = std::make_unique<SDL3OpenGLRendererFrontend>(std::make_unique<mln::Renderer>(*backend, 1.0), *this, *backend);
 
-    auto action_journal_options = mln::util::ActionJournalOptions();
+    const auto action_journal_options = mln::util::ActionJournalOptions();
     // TODO 2026-08-10 (Will Free): support for action journal
     // if (false) {
     //     const std::string action_journal_dir = args::get(actionJournalDirValue);
@@ -139,8 +141,8 @@ void MapWidget::onInit() {
     //     mln::Log::Info(mln::Event::General, "Action journal enabled. Logs will be written to: " + action_journal_dir);
     // }
 
-    auto mapOptions = mln::MapOptions();
-    mapOptions
+    auto map_options = mln::MapOptions();
+    map_options
         .withMapMode(mln::MapMode::Continuous)
         .withConstrainMode(mln::ConstrainMode::WidthAndHeight)
         .withFastPFOREnabled(true)
@@ -151,7 +153,7 @@ void MapWidget::onInit() {
     map = std::make_unique<mln::Map>(
         *renderer_frontend,
         *this,
-        mapOptions,
+        map_options,
         resource_options,
         client_options,
         action_journal_options
@@ -202,7 +204,7 @@ void MapWidget::toLatLong(const geometry_msgs::msg::PoseStamped& pose, std::func
             "map",
             tf2::durationFromSec(0.1)
         );
-    } catch (const tf2::TransformException& e) {
+    } catch ([[maybe_unused]] const tf2::TransformException& e) {
         // TODO 2026-10-28 (Will Free): handle
         return;
     }
@@ -258,7 +260,7 @@ void MapWidget::draw() {
     if (dirty && renderer_frontend) {
         dirty = false;
 
-        auto scope = mln::gfx::BackendScope(*backend);
+        const auto scope = mln::gfx::BackendScope(*backend);
 
         renderer_frontend->render();
 
@@ -287,7 +289,7 @@ void MapWidget::draw() {
 void MapWidget::configureStyle() {
     // TODO 2026-08-10 (Will Free): settings for toggling some of the different map layers
     // TODO 2026-08-11 (Will Free): settings to swap between using maptiler & ArcGIS
-    map->getStyle().loadJSON(readStyleJson());
+    map->getStyle().loadJSON(read_style_json());
 
     auto& style = map->getStyle();
 
@@ -354,8 +356,8 @@ void MapWidget::handleScroll(const Eigen::Vector2d& mouse_pos) const {
 
     const auto delta = wheel * 40.0;
 
-    const auto absDelta = std::abs(delta);
-    auto scale = 2.0 / (1.0 + std::exp(-absDelta / 100.0));
+    const auto abs_delta = std::abs(delta);
+    auto scale = 2.0 / (1.0 + std::exp(-abs_delta / 100.0));
 
     // Zooming out.
     if (delta < 0 && scale != 0)

@@ -54,17 +54,17 @@ void ArucoMarkerLayerManager::install(mln::style::Style& style) {
     /*
      * Generates a fallback marker for a given size
      */
-    auto generate_fallback = [](const int border_bits, const int aruco_size) {
+    const auto generate_fallback = [](const int border_bits, const int aruco_size) {
         // TODO 2026-10-29 (Will Free): consider other options for the fallback marker?
 
-        const auto is_border_index = [aruco_size, border_bits](const int i) {
+        const auto is_border_index = [aruco_size, border_bits](const int i) { // NOLINT(*-identifier-length)
             return i < border_bits || i >= aruco_size - border_bits;
         };
 
         auto image = mln::PremultipliedImage(mln::Size(aruco_size, aruco_size));
 
         using RGBA = std::array<uint8_t, 4>;
-        auto pixels = std::span<RGBA>(reinterpret_cast<RGBA*>(image.data.get()), static_cast<std::size_t>(aruco_size) * aruco_size);
+        const auto pixels = std::span<RGBA>(reinterpret_cast<RGBA*>(image.data.get()), static_cast<std::size_t>(aruco_size) * aruco_size);
 
         // TODO 2026-10-30 (Will Free): with higher scales, this generates a checkerboard for every pixel not for every cell
         for (auto row = 0; row < aruco_size; ++row) {
@@ -88,13 +88,13 @@ void ArucoMarkerLayerManager::install(mln::style::Style& style) {
     /*
      * Generates an ArUco marker for a given size & id from a dictionary
      */
-    auto generate_marker = [](const int border_bits, const int aruco_size, const cv::aruco::Dictionary& dictionary, const int id) {
+    const auto generate_marker = [](const int border_bits, const int aruco_size, const cv::aruco::Dictionary& dictionary, const int marker_id) {
         // this is inefficient and allocates a bunch of cv::Mats,
         // but it's fine because this is only run once.
         auto marker_image = cv::Mat(aruco_size, aruco_size, CV_8UC1, cv::Scalar::all(0));
 
         // generate marker using OpenCV
-        dictionary.generateImageMarker(id, aruco_size, marker_image, border_bits);
+        dictionary.generateImageMarker(marker_id, aruco_size, marker_image, border_bits);
 
         // from some testing, it seems that generateImageMarker() always emits a CV_8UC1 image.
         // if this ever changes, then this code needs updating.
@@ -103,7 +103,7 @@ void ArucoMarkerLayerManager::install(mln::style::Style& style) {
         auto image = mln::PremultipliedImage(mln::Size(aruco_size, aruco_size));
 
         using RGBA = std::array<uint8_t, 4>;
-        auto pixels = std::span<RGBA>(reinterpret_cast<RGBA*>(image.data.get()), static_cast<std::size_t>(aruco_size) * aruco_size);
+        const auto pixels = std::span<RGBA>(reinterpret_cast<RGBA*>(image.data.get()), static_cast<std::size_t>(aruco_size) * aruco_size);
 
         // copy image from cv::Mat into mln::PremultipliedImage
         for (auto row = 0; row < aruco_size; ++row) {
@@ -254,7 +254,7 @@ void ArucoMarkerLayerManager::update() {
 
         auto geometry = geojson::point(position.longitude, position.latitude);
 
-        auto feature = geojson::feature(geometry, properties);
+        const auto feature = geojson::feature(geometry, properties);
 
         collection.emplace_back(geometry, properties);
     }
