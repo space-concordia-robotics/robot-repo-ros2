@@ -14,6 +14,9 @@ FetchContent_Declare(
         "submodule.recurse=true"
         "submodule.fetchJobs=8"
         "submodule.*.shallow=true"
+
+        PATCH_COMMAND
+        git apply ${CMAKE_CURRENT_SOURCE_DIR}/external/database-performance.patch
 )
 
 set(MLN_WITH_OPENGL ON)
