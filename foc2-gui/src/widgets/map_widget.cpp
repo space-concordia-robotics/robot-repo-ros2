@@ -284,7 +284,87 @@ void MapWidget::draw() {
     ImGui::SetCursorScreenPos(widget_origin);
     ImGui::InvisibleButton("##Maplibre Button", widget_size);
 
+    drawContextMenu();
+
     handleMouse(tf2::convert<Eigen::Vector2d>(widget_origin), tf2::convert<Eigen::Vector2d>(widget_size));
+}
+
+void MapWidget::drawContextMenu() {
+    if (ImGui::BeginPopup("Maplibre Context Menu")) {
+        if (ImGui::MenuItem("Add Marker")) {
+            // TODO 2026-11-30 (Will Free): implement
+            // TODO 2026-11-30 (Will Free): assign name to marker
+        }
+
+        if (ImGui::BeginMenu("Copy")) {
+            // see: https://wiki.openstreetmap.org/wiki/Precision_of_coordinates
+
+            if (ImGui::MenuItem("Text (Plain)")) {
+                // 6 decimal places is accurate down to ~11cm (at the equator), we don't need more than that
+                const auto coordinates = fmt::format("{:.6f}, {:.6f}", selected_pos.latitude(), selected_pos.longitude());
+                ImGui::SetClipboardText(coordinates.c_str());
+            }
+
+            if (ImGui::MenuItem("Text (DMS)")) {
+                /**
+                 * Formats a scalar value as degrees/minutes/seconds
+                 */
+                const auto to_dms = [](double value, const std::array<const char*, 2> directions) {
+                    value = std::abs(value);
+
+                    const auto degrees = static_cast<int>(value);
+                    const auto minutes_total = (value - degrees) * 60.0;
+
+                    const auto minutes = static_cast<int>(minutes_total);
+                    const auto seconds = (minutes_total - minutes) * 60.0;
+
+                    return fmt::format(
+                        "{}° {}' {:.3f}\" {}",
+                        degrees, minutes, seconds, value >= 0 ? directions.at(0) : directions.at(1)
+                    );
+                };
+
+                const auto coordinates = fmt::format(
+                    "{}, {}",
+                    to_dms(selected_pos.latitude(), {"N", "S"}),
+                    to_dms(selected_pos.longitude(), {"E", "W"})
+                );
+
+                ImGui::SetClipboardText(coordinates.c_str());
+            }
+
+            if (ImGui::MenuItem("YAML")) {
+                const auto json_string = fmt::format("latitude: {:.6f}\nlongitude: {:.6f}", selected_pos.latitude(), selected_pos.longitude());
+                ImGui::SetClipboardText(json_string.c_str());
+            }
+
+            if (ImGui::MenuItem("URL")) {
+                const auto url = fmt::format(
+                    "https://www.openstreetmap.org/#map={}/{:.6f}/{:.6f}",
+                    static_cast<int>(map->getCameraOptions().zoom.value_or(1.0) + 1.5),
+                    selected_pos.latitude(),
+                    selected_pos.longitude()
+                );
+
+                ImGui::SetClipboardText(url.c_str());
+            }
+
+            ImGui::EndMenu();
+
+        }
+
+        if (ImGui::MenuItem("Add Goal")) {
+            // TODO 2026-11-30 (Will Free): implement
+        }
+
+        if (ImGui::MenuItem("Center Map")) {
+            using namespace std::chrono_literals;
+
+            map->easeTo(mln::CameraOptions().withCenter(selected_pos), mln::AnimationOptions(350ms));
+        }
+
+        ImGui::EndPopup();
+    }
 }
 
 void MapWidget::configureStyle() {
@@ -354,7 +434,7 @@ void MapWidget::handleMouse(const Eigen::Vector2d& widget_origin, const Eigen::V
     if (in_bounds)
         handleScroll(local_mouse_pos);
 
-    handleMouseClick(in_bounds);
+    handleMouseClick(in_bounds, local_mouse_pos);
     handleMouseMove();
 }
 
@@ -395,7 +475,36 @@ void MapWidget::handleMouseMove() const {
     }
 }
 
-void MapWidget::handleMouseClick(const bool in_bounds) {
+void MapWidget::handleMouseClick(const bool in_bounds, const Eigen::Vector2d& mouse_pos) {
+    if (ImGui::IsMouseReleased(ImGuiMouseButton_Right)) {
+        rotating = false;
+        pitching = false;
+        tracking = false;
+
+        map->setGestureInProgress(false);
+
+        if (!in_bounds)
+            return;
+
+        const auto& io = ImGui::GetIO();
+
+        static constexpr auto RIGHT_CLICK_MAX_DURATION = 0.2;
+
+        static constexpr auto RIGHT_CLICK_MAX_MOVEMENT = 5.0;
+
+        if (ImGui::GetTime() - io.MouseClickedTime[ImGuiMouseButton_Right] > RIGHT_CLICK_MAX_DURATION)
+            return;
+
+        if (ImLengthSqr(io.MousePos - io.MouseClickedPos[ImGuiMouseButton_Right]) > RIGHT_CLICK_MAX_MOVEMENT * RIGHT_CLICK_MAX_MOVEMENT)
+            return;
+
+        selected_pos = map->latLngForPixel(tf2::convert<mln::ScreenCoordinate>(mouse_pos));
+
+        ImGui::OpenPopup("Maplibre Context Menu");
+
+        return;
+    }
+
     if (ImGui::IsMouseReleased(ImGuiMouseButton_Right) || ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
         rotating = false;
         pitching = false;

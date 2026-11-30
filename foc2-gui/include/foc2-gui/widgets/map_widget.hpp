@@ -2,6 +2,7 @@
 
 #include <Eigen/Core>
 #include <mln/map/map_observer.hpp>
+#include <mln/util/geo.hpp>
 #include <mln/util/run_loop.hpp>
 #include <mln/util/size.hpp>
 #include <robot_localization/srv/to_ll.hpp>
@@ -45,14 +46,18 @@ protected:
     void draw() override;
 
 private:
+    void drawContextMenu();
+
     void configureStyle();
     void handleResize();
     void handleMouse(const Eigen::Vector2d& widget_origin, const Eigen::Vector2d& widget_size);
     void handleScroll(const Eigen::Vector2d& mouse_pos) const;
     void handleMouseMove() const;
-    void handleMouseClick(bool in_bounds);
+    void handleMouseClick(bool in_bounds, const Eigen::Vector2d& mouse_pos);
 
     rclcpp::Client<robot_localization::srv::ToLL>::SharedPtr to_ll_client;
+
+    mln::LatLng selected_pos;
 
     std::unique_ptr<mln::Map> map;
     std::unique_ptr<SDL3OpenGLRendererFrontend> renderer_frontend;
