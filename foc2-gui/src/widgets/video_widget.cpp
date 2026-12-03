@@ -45,31 +45,22 @@ namespace magic_enum::customize {
         switch (method) {
         case VideoFlipMethod::NONE:
             return "None";
-            break;
         case VideoFlipMethod::CLOCKWISE:
             return "Clockwise";
-            break;
         case VideoFlipMethod::ROTATE_180:
             return "Rotate 180";
-            break;
         case VideoFlipMethod::COUNTERCLOCKWISE:
             return "Counterclockwise";
-            break;
         case VideoFlipMethod::HORIZONTAL_FLIP:
             return "Horizontal Flip";
-            break;
         case VideoFlipMethod::VERTICAL_FLIP:
             return "Vertical Flip";
-            break;
         case VideoFlipMethod::UPPER_LEFT_DIAGONAL:
             return "Upper Left Diagonal";
-            break;
         case VideoFlipMethod::UPPER_RIGHT_DIAGONAL:
             return "Upper Right Diagonal";
-            break;
         case VideoFlipMethod::AUTOMATIC:
             return "Automatic";
-            break;
         }
         return invalid_tag;
     }
@@ -80,8 +71,7 @@ VideoWidget::VideoWidget(
     std::string source_url,
     std::string camera_topic,
     const bool minimap
-)
-    : UiWidget(application) {
+) : UiWidget(application) {
     stream_config.source_url = std::move(source_url);
     stream_config.camera_topic = std::move(camera_topic);
     stream_config.minimap = minimap;
@@ -230,8 +220,6 @@ void VideoWidget::draw() {
     }
 
     ImGui::EndChild();
-
-    //
 
     drawConfigWindow();
 }
@@ -646,8 +634,8 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
     const auto caps = sample->get_caps();
     const auto caps_structure = caps->get_structure(0);
 
-    int width = 0;
-    int height = 0;
+    auto width = 0;
+    auto height = 0;
     caps_structure->get_int("width", &width);
     caps_structure->get_int("height", &height);
 
@@ -798,8 +786,8 @@ void VideoWidget::applyFilters(const FilterState& filters, const bool update_fli
     }
 }
 
-void VideoWidget::applyFlip(VideoFlipMethod rotation) const {
+void VideoWidget::applyFlip(const VideoFlipMethod rotation) const {
     if (videoflip) {
-        videoflip->set_property<gint>("method", static_cast<gint>(rotation));
+        videoflip->set_property<gint>("method", std::to_underlying(rotation));
     }
 }
