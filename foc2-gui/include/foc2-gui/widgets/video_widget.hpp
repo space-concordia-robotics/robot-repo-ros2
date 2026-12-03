@@ -105,7 +105,8 @@ private:
     std::atomic<bool> reconnect = false;
     cv::Mat next_frame;
     cv::Mat current_frame;
-    std::mutex frame_mutex;
+    std::mutex frame_read_mutex;
+    std::mutex frame_write_mutex;
 
     FloatPtr<peel::Gst::Bin> pipeline = nullptr;
     RefPtr<peel::Gst::Element> rtspsrc = nullptr;

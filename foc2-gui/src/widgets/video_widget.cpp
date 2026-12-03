@@ -655,7 +655,7 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
     Gst::MapInfo map; // NOLINT(*-pro-type-member-init)
     if (buffer->map(&map, Gst::MapFlags::READ)) {
         {
-            std::scoped_lock lock(frame_mutex);
+            std::scoped_lock lock(frame_write_mutex);
 
             if (next_frame.cols != width || next_frame.rows != height || next_frame.type() != CV_8UC4) {
                 next_frame = cv::Mat(height, width, CV_8UC4);
@@ -672,7 +672,13 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
             // this is probably fine, as we only ever use CV_8UC4.
             // so long as that doesn't change, this should be equivalent to just width * height * 4.
             buffer->extract(0, ArrayRef(next_frame.data, static_cast<size_t>(next_frame.rows * next_frame.cols * next_frame.channels())));
+        }
+
+        {
+            std::scoped_lock lock(frame_read_mutex, frame_write_mutex);
+
             new_frame_available = true;
+            std::swap(current_frame, next_frame);
         }
 
         buffer->unmap(&map);
@@ -690,18 +696,15 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
 }
 
 void VideoWidget::updateTexture() {
-    {
-        std::scoped_lock lock(frame_mutex);
+    std::scoped_lock lock(frame_read_mutex);
 
-        if (!new_frame_available)
-            return;
+    if (!new_frame_available)
+        return;
 
-        if (next_frame.empty())
-            return;
+    if (next_frame.empty())
+        return;
 
-        std::swap(current_frame, next_frame);
-        new_frame_available = false;
-    }
+    new_frame_available = false;
 
     // TODO 2026-05-23 (Will Free): consider using something like glupload in the gstreamer pipeline,
     //  see: https://gstreamer.freedesktop.org/documentation/additional/design/opengl.html
