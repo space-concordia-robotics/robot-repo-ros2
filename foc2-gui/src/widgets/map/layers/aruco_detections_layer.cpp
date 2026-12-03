@@ -1,5 +1,8 @@
 #include "foc2-gui/widgets/map/layers/aruco_detections_layer.hpp"
 
+#include <Eigen/Geometry>
+#include <GeographicLib/Constants.hpp>
+#include <GeographicLib/Geocentric.hpp>
 #include <fmt/format.h>
 #include <mln/style/expression/coalesce.hpp>
 #include <mln/style/expression/dsl.hpp>
@@ -34,12 +37,15 @@ ArucoMarkerLayerManager::~ArucoMarkerLayerManager() {
     assert(marker_source == nullptr);
 }
 
-ArucoMarkerLayerManager::ArucoMarkerLayerManager(ArucoMarkerLayerManager&& other) noexcept
+ArucoMarkerLayerManager::ArucoMarkerLayerManager(ArucoMarkerLayerManager&& other) noexcept // NOLINT(*-exception-escape)
     : MaplibreLayerManager(std::move(other)),
       subscription(std::move(other.subscription)) {
     std::scoped_lock lock(other.mutex, mutex);
 
+    // TODO 2026-12-02 (Will Free): the move operator here can throw, so clang complains
+    marker_tree = std::move(other.marker_tree); // NOLINT(*-prefer-member-initializer)
     detected_markers = std::move(other.detected_markers); // NOLINT(*-prefer-member-initializer)
+
     has_update = std::exchange(other.has_update, false);
 
     marker_source = std::exchange(other.marker_source, nullptr);
@@ -247,12 +253,12 @@ void ArucoMarkerLayerManager::update() {
 
     namespace geojson = mapbox::geojson;
 
-    for (auto& [id, position] : detected_markers) {
+    for (const auto& marker : detected_markers) {
         auto properties = std::unordered_map<std::string, mln::Value>();
         // TODO 2026-10-29 (Will Free): I think this breaks if it's not a string
-        properties["aruco_id"] = std::to_string(id);
+        properties["aruco_id"] = std::to_string(marker.id);
 
-        auto geometry = geojson::point(position.longitude, position.latitude);
+        auto geometry = geojson::point(marker.geo_point.longitude, marker.geo_point.latitude);
 
         const auto feature = geojson::feature(geometry, properties);
 
@@ -291,15 +297,71 @@ void ArucoMarkerLayerManager::onArucoDetections(const ArucoDetections::ConstShar
 
             std::scoped_lock lock(mutex);
 
-            // TODO 2026-10-29 (Will Free): perform clustering on close markers of the same id
-
-            const auto marker = DetectedArucoMarker{
-                .id       = aruco_marker.id,
-                .position = point,
-            };
-            detected_markers.push_back(marker);
-
             has_update = true;
+
+            /**
+             * The radius in which markers of the same id are merged
+             *
+             * Well, technically this isn't a radius as we use a box, but whatever.
+             */
+            static constexpr auto MERGE_RADIUS = 5;
+
+            Eigen::Vector3d marker_position;
+            GeographicLib::Geocentric::WGS84().Forward(
+                point.latitude, point.longitude, point.altitude,
+                marker_position.x(), marker_position.y(), marker_position.z()
+            );
+
+            const auto query_box = Eigen::AlignedBox3d(
+                marker_position - Eigen::Vector3d::Constant(MERGE_RADIUS),
+                marker_position + Eigen::Vector3d::Constant(MERGE_RADIUS)
+            );
+
+            std::vector<TreeEntry> results;
+            marker_tree.query(bgi::intersects(query_box), std::back_inserter(results));
+
+            std::ranges::sort(results, [&](const TreeEntry& first, const TreeEntry& second) {
+                return (first.first - marker_position).squaredNorm() < (second.first - marker_position).squaredNorm();
+            });
+
+            for (const auto& pair : results) {
+                const auto index = pair.second;
+                assert(detected_markers.size() < index);
+
+                // ReSharper disable once CppUseStructuredBinding
+                auto& detected_marker = detected_markers.at(index);
+
+                if (detected_marker.id != aruco_marker.id)
+                    continue;
+
+                // update mean position
+                detected_marker.position = detected_marker.position + (marker_position - detected_marker.position) / detected_marker.samples;
+                detected_marker.samples++;
+
+                // recompute geographic position
+                GeographicLib::Geocentric::WGS84().Reverse(
+                    detected_marker.position.x(), detected_marker.position.y(), detected_marker.position.z(),
+                    detected_marker.geo_point.latitude, detected_marker.geo_point.longitude, detected_marker.geo_point.altitude
+                );
+
+                // remove & re-add to R-tree so the position can be updated
+                marker_tree.remove(pair);
+                marker_tree.insert(std::make_pair(marker_position, index));
+
+                return;
+            }
+
+            // if no suitable marker could be found
+
+            auto marker = DetectedArucoMarker{
+                .id        = aruco_marker.id,
+                .position  = marker_position,
+                .samples   = 1,
+                .geo_point = point,
+            };
+            detected_markers.push_back(std::move(marker));
+
+            marker_tree.insert(std::make_pair(marker_position, detected_markers.size() - 1));
         });
     }
 }
