@@ -171,8 +171,6 @@ void VideoWidget::draw() {
 
     ImGui::BeginChild("VideoRegion", ImVec2(0, 0), 0, ImGuiWindowFlags_NoScrollbar);
 
-    // TODO 2026-05-07 (Will Free): tint entire frame red or gray or something when no frame has been received for like 1-2s
-
     const auto avail = ImGui::GetContentRegionAvail();
 
     if (texture_id != 0u) {
@@ -190,6 +188,17 @@ void VideoWidget::draw() {
         ImGui::SetCursorPosY((avail.y - size.y) * 0.5f);
 
         ImGui::Image(texture_id, size);
+
+        if (now - last_frame > 0.5s) { // NOLINT(*-runtime-float)
+            const auto elapsed = duration<double>(now - last_frame).count();
+            const auto gray_amount = std::clamp((elapsed - 0.5) / 4, 0.0, 0.25);
+
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                ImGui::GetItemRectMin(),
+                ImGui::GetItemRectMax(),
+                ImGui::ImColor(128, 0, 0, static_cast<uint8_t>(gray_amount * 255))
+            );
+        }
 
         drawContextMenu(); // TODO 2026-05-24 (Will Free): should this be put aftr the draw overlays? idk if draw overlays will mess with it at all...
 
