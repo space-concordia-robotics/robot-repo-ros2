@@ -16,7 +16,11 @@ FetchContent_Declare(
         "submodule.*.shallow=true"
 
         PATCH_COMMAND
-        git apply ${CMAKE_CURRENT_SOURCE_DIR}/external/database-performance.patch
+        ${CMAKE_COMMAND}
+        "-DSOURCE_DIR=<SOURCE_DIR>"
+        "-DPATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/external/database-performance.patch"
+        "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/external/patch-maplibre.cmake"
 )
 
 set(MLN_WITH_OPENGL ON)
