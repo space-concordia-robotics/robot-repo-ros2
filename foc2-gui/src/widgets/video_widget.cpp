@@ -575,7 +575,7 @@ FloatPtr<Gst::Bin> VideoWidget::createPipeline() { // NOLINT(*-function-cognitiv
             return;
         }
 
-        logger.info("linking {:pv} to {:pv}", *src, this->first_filter);
+        logger.debug("linking {:pv} to {:pv}", *src, this->first_filter);
 
         if (new_pad->link(sink_pad) != Gst::Pad::LinkReturn::OK) {
             logger.warn("Failed to link pad {:c} on {} to {:pv}", *new_pad, *src, this->first_filter);
@@ -767,8 +767,8 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
 
             {
                 std::scoped_lock stats_lock(stats_mutex);
-                video_stats.width = current_frame.cols;
-                video_stats.height = current_frame.rows;
+                video_stats.width = next_frame.cols;
+                video_stats.height = next_frame.rows;
             }
 
             // note: this currently assumes that the matrix type is always a CV_8U/CV_8S
@@ -805,7 +805,7 @@ void VideoWidget::updateTexture() {
     if (!new_frame_available)
         return;
 
-    if (next_frame.empty())
+    if (current_frame.empty())
         return;
 
     new_frame_available = false;
