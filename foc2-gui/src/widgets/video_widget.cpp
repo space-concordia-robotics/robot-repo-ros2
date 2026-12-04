@@ -6,12 +6,10 @@
 #include <image_transport/camera_common.hpp>
 #include <magic_enum/magic_enum.hpp>
 #include <misc/cpp/imgui_stdlib.h>
-#include <peel/Gst/Bin.h>
 #include <peel/Gst/ElementFactory.h>
 #include <peel/Gst/MapFlags.h>
 #include <peel/Gst/MapInfo.h>
 #include <peel/Gst/MessageType.h>
-#include <peel/Gst/Pad.h>
 #include <peel/Gst/PadLinkReturn.h>
 #include <peel/Gst/PadProbeInfo.h>
 #include <peel/Gst/PadProbeReturn.h>
@@ -28,20 +26,13 @@
 #include "foc2-gui/overlays/minimap.hpp"
 #include "foc2-gui/overlays/nav_path_video_overlay.hpp"
 #include "foc2-gui/overlays/video_stats_overlay.hpp"
+#include "foc2-gui/util/fmt/gst_fmt.hpp"
 
 
 using namespace std::chrono;
 using namespace std::chrono_literals;
 
 using namespace peel;
-
-template <>
-struct fmt::formatter<String> : formatter<const char*> {
-    template <typename FormatContext>
-    auto format(const String& string, FormatContext& ctx) const {
-        return formatter<const char*>::format(string.c_str(), ctx);
-    }
-};
 
 namespace magic_enum::customize {
     template <>
@@ -564,7 +555,7 @@ FloatPtr<Gst::Bin> VideoWidget::createPipeline() { // NOLINT(*-function-cognitiv
         const auto sink_pad = this->first_filter->get_static_pad("sink");
 
         if (sink_pad->is_linked()) {
-            logger.warn("Cannot link pad {} on {} because {} is already linked", new_pad->get_name(), src->get_name(), this->first_filter->get_name());
+            logger.warn("Cannot link pad {:c} on {} because {:pv} is already linked", *new_pad, *src, this->first_filter);
             return;
         }
 
@@ -575,19 +566,19 @@ FloatPtr<Gst::Bin> VideoWidget::createPipeline() { // NOLINT(*-function-cognitiv
         }
 
         if (caps == nullptr || caps->is_empty()) {
-            logger.warn("Pad {} on {} has capabilities that were null or empty", new_pad->get_name(), src->get_name());
+            logger.warn("Pad {:c} on {} has capabilities that were null or empty", *new_pad, *src);
             return;
         }
 
         if (const auto raw_video_caps = Gst::Caps::from_string("video/x-raw"); !caps->can_intersect(raw_video_caps)) {
-            logger.warn("Pad {} on {} has capabilities that cannot be accepted: {}", new_pad->get_name(), src->get_name(), caps->to_string());
+            logger.warn("Pad {:c} on {} has capabilities that cannot be accepted: {}", *new_pad, *src, caps);
             return;
         }
 
-        logger.debug("linking {} to {}", src->get_name(), this->first_filter->get_name());
+        logger.info("linking {:pv} to {:pv}", *src, this->first_filter);
 
         if (new_pad->link(sink_pad) != Gst::Pad::LinkReturn::OK) {
-            logger.warn("Failed to link pad {} on {} to {}", new_pad->get_name(), src->get_name(), this->first_filter->get_name());
+            logger.warn("Failed to link pad {:c} on {} to {:pv}", *new_pad, *src, this->first_filter);
         }
     });
 
