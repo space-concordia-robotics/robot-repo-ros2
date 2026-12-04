@@ -277,16 +277,23 @@ void VideoWidget::drawFiltersMenu() {
 
         ImGui::Spacing();
 
+        ImGui::BeginDisabled(gamma == nullptr);
         changed |= ImGui::SliderDoubleSnapping("Gamma", &filters.gamma, 0.1, 3.0, 0.1);
+        ImGui::EndDisabled();
+
+        ImGui::BeginDisabled(balance == nullptr);
         changed |= ImGui::SliderDoubleSnapping("Brightness", &filters.brightness, -1.0, 1.0, 0.1);
         changed |= ImGui::SliderDoubleSnapping("Contrast", &filters.contrast, 0.0, 3.0, 0.1);
         changed |= ImGui::SliderDoubleSnapping("Saturation", &filters.saturation, 0.0, 3.0, 0.1);
+        ImGui::EndDisabled();
 
         ImGui::Spacing();
 
         static constexpr auto VIDEO_FLIP_ENTRIES = magic_enum::enum_entries<VideoFlipMethod>();
         const auto current_index = magic_enum::enum_index(filters.rotation).value_or(0);
         const auto preview_value = magic_enum::enum_name(filters.rotation);
+
+        ImGui::BeginDisabled(videoflip == nullptr);
 
         // NOLINTNEXTLINE(*-suspicious-stringview-data-usage): preview_value is null terminated
         if (ImGui::BeginCombo("Rotation", preview_value.data(), ImGuiComboFlags_None)) {
@@ -311,9 +318,14 @@ void VideoWidget::drawFiltersMenu() {
             ImGui::EndCombo();
         }
 
+        ImGui::EndDisabled();
+
+
         ImGui::Spacing();
 
+        ImGui::BeginDisabled(sharpness == nullptr);
         changed |= ImGui::SliderDoubleSnapping("Sharpness", &filters.sharpness, 0.0, 5.0, 0.1);
+        ImGui::EndDisabled();
 
         ImGui::EndDisabled();
 
@@ -386,6 +398,11 @@ void VideoWidget::drawConfigWindow() {
 
 void VideoWidget::videoThread() {
     while (running) {
+        balance = nullptr;
+        gamma = nullptr;
+        sharpness = nullptr;
+        videoflip = nullptr;
+
         pipeline = createPipeline();
 
         if (pipeline == nullptr) {
