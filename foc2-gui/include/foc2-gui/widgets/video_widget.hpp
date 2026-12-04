@@ -109,6 +109,8 @@ private:
     std::mutex frame_write_mutex;
 
     FloatPtr<peel::Gst::Bin> pipeline = nullptr;
+    RefPtr<peel::Gst::Element> first_filter = nullptr;
+    RefPtr<peel::Gst::Bin> uribin = nullptr;
     RefPtr<peel::Gst::Element> rtspsrc = nullptr;
     RefPtr<peel::Gst::Element> jitterbuffer = nullptr;
     RefPtr<peel::GstApp::AppSink> appsink = nullptr;
@@ -135,11 +137,9 @@ private:
 
     void videoThread();
 
-    [[nodiscard]] FloatPtr<peel::Gst::Bin> createPipeline() const;
+    [[nodiscard]] FloatPtr<peel::Gst::Bin> createPipeline();
 
     void configureAppsink();
-
-    void configureJitterbuffer();
 
     peel::Gst::Pad::ProbeReturn onJitterbufferProbe(peel::Gst::Pad* pad, const peel::Gst::Pad::ProbeInfo* info);
 
