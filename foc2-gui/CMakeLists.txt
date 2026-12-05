@@ -18,6 +18,7 @@ CPM()
 
 CPMAddFmt()
 CPMAddMagicEnum()
+CPMAddLibassert()
 
 find_package(ament_cmake REQUIRED)
 
@@ -54,7 +55,7 @@ find_dependencies(
         scrb_common_util
 )
 
-list(APPEND DEPENDENCY_TARGETS magic_enum::magic_enum)
+list(APPEND DEPENDENCY_TARGETS magic_enum::magic_enum libassert::assert)
 
 list(APPEND DEPENDENCY_TARGETS
         SDL3::SDL3

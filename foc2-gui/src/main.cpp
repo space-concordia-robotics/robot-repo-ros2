@@ -14,6 +14,7 @@
 #include "foc2-gui/widgets/logs_widget.hpp"
 #include "foc2-gui/widgets/map_widget.hpp"
 #include "foc2-gui/widgets/video_widget.hpp"
+#include <libassert/assert.hpp>
 
 // include stb image implementation
 #define STB_IMAGE_IMPLEMENTATION
@@ -34,17 +35,14 @@ SDL_Surface* renderSvg(const std::unique_ptr<lunasvg::Document>& svg, const int 
 
     bitmap.convertToRGBA();
 
-    const auto surface = SDL_CreateSurface(
-        bitmap.width(),
-        bitmap.height(),
-        SDL_PIXELFORMAT_ARGB8888
+    const auto surface = ASSERT_VAL(
+        SDL_CreateSurface(bitmap.width(), bitmap.height(), SDL_PIXELFORMAT_ARGB8888) != nullptr,
+        "Failed to create surface for SVG",
+        SDL_GetError()
     );
 
-    if (!surface)
-        return nullptr;
-
     // TODO 2026-05-24 (Will Free): I'm just going to pretend this can never error
-    SDL_LockSurface(surface);
+    ASSERT(SDL_LockSurface(surface), "Failed to lock surface");
 
     std::memcpy(
         surface->pixels,
@@ -62,7 +60,7 @@ const static auto SHARE_DIR = std::filesystem::path(ament_index_cpp::get_package
 static SDL_Surface* WINDOW_ICON;
 
 void initializeWindowIcon() {
-    if (WINDOW_ICON)
+    if (WINDOW_ICON != nullptr)
         return;
 
     const auto svg = loadSvg(SHARE_DIR / "resources" / "icon.svg");
@@ -76,7 +74,7 @@ void initializeWindowIcon() {
     for (auto&& size : ALTERNATE_ICON_SIZES) {
         const auto alternate_size = renderSvg(svg, size, size);
 
-        SDL_AddSurfaceAlternateImage(icon, alternate_size);
+        ASSERT(SDL_AddSurfaceAlternateImage(icon, alternate_size), "Failed to add alternate icon size", SDL_GetError());
         SDL_DestroySurface(alternate_size);
     }
 
@@ -132,13 +130,12 @@ protected:
                 originalCreateWindow(vp);
 
                 const auto window_id = static_cast<SDL_WindowID>(reinterpret_cast<intptr_t>(vp->PlatformHandle));
-                const auto window = SDL_GetWindowFromID(window_id);
+                const auto window = ASSERT_VAL(SDL_GetWindowFromID(window_id) != nullptr, "Failed to get window from id", SDL_GetError());
 
                 if (!window)
                     return;
 
-                // TODO 2026-05-24 (Will Free): I'm just going to pretend this can never error
-                SDL_SetWindowIcon(window, WINDOW_ICON);
+                ASSERT(SDL_SetWindowIcon(window, WINDOW_ICON), "Failed to set application icon", SDL_GetError());
             };
         }
 
