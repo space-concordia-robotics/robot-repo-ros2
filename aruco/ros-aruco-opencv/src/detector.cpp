@@ -51,10 +51,10 @@ namespace ros_aruco_opencv {
 
     void ArucoDetector::update_marker_object_points(const double marker_size) {
         std::scoped_lock lock(intrinsics_mutex_);
-        marker_obj_points_.ptr<cv::Vec3f>(0)[0] = cv::Vec3f(-marker_size / 2.f, marker_size / 2.f, 0);
-        marker_obj_points_.ptr<cv::Vec3f>(0)[1] = cv::Vec3f(marker_size / 2.f, marker_size / 2.f, 0);
-        marker_obj_points_.ptr<cv::Vec3f>(0)[2] = cv::Vec3f(marker_size / 2.f, -marker_size / 2.f, 0);
-        marker_obj_points_.ptr<cv::Vec3f>(0)[3] = cv::Vec3f(-marker_size / 2.f, -marker_size / 2.f, 0);
+        marker_obj_points_.at<cv::Vec3f>(0, 0) = cv::Vec3f(-marker_size / 2.f, marker_size / 2.f, 0);
+        marker_obj_points_.at<cv::Vec3f>(0, 1) = cv::Vec3f(marker_size / 2.f, marker_size / 2.f, 0);
+        marker_obj_points_.at<cv::Vec3f>(0, 2) = cv::Vec3f(marker_size / 2.f, -marker_size / 2.f, 0);
+        marker_obj_points_.at<cv::Vec3f>(0, 3) = cv::Vec3f(-marker_size / 2.f, -marker_size / 2.f, 0);
     }
 
     void ArucoDetector::set_camera_intrinsics(const cv::Mat& camera_matrix, const cv::Mat& dist_coeffs) {
