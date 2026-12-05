@@ -39,14 +39,14 @@ namespace ros_aruco_opencv {
         ArucoDetector() = delete;
         explicit ArucoDetector(const rclcpp::Logger& logger);
 
-        void set_dictionary(const std::string& dictionary_name);
-        void set_detector_parameters(const DetectorParams& params);
-        void set_aruco_parameters(const cv::Ptr<cv::aruco::DetectorParameters>& params);
-        void set_camera_intrinsics(const cv::Mat& camera_matrix, const cv::Mat& dist_coeffs);
-        void update_camera_info(const sensor_msgs::msg::CameraInfo& cam_info, bool image_is_rectified);
-        void get_intrinsics(cv::Mat& camera_matrix, cv::Mat& dist_coeffs) const;
-        void set_boards(const std::vector<std::pair<std::string, cv::Ptr<cv::aruco::Board>>>& boards);
-        cv::Ptr<cv::aruco::Dictionary> get_dictionary();
+        void setDictionary(const std::string& dictionary_name);
+        void setDetectorParameters(const DetectorParams& params);
+        void setArucoParameters(const cv::Ptr<cv::aruco::DetectorParameters>& params);
+        void setCameraIntrinsics(const cv::Mat& camera_matrix, const cv::Mat& dist_coeffs);
+        void updateCameraInfo(const sensor_msgs::msg::CameraInfo& cam_info, bool image_is_rectified);
+        void getIntrinsics(cv::Mat& camera_matrix, cv::Mat& dist_coeffs) const;
+        void setBoards(const std::vector<std::pair<std::string, cv::Ptr<cv::aruco::Board>>>& boards);
+        cv::Ptr<cv::aruco::Dictionary> getDictionary();
 
         /**
          * @brief Detects markers in the given image
@@ -70,7 +70,7 @@ namespace ros_aruco_opencv {
          * @param rotations Output rotation vectors of estimated poses
          * @param translations Output translation vectors of estimated poses
          */
-        void estimate_marker_poses(
+        void estimateMarkerPoses(
             const std::vector<int>& marker_ids,
             const std::vector<std::vector<cv::Point2f>>& marker_corners,
             std::vector<ros_aruco_opencv_msgs::msg::ArucoMarker>& marker_poses,
@@ -86,7 +86,7 @@ namespace ros_aruco_opencv {
          * @param rotations Output rotation vectors of estimated board poses
          * @param translations Output translation vectors of estimated board poses
          */
-        void estimate_board_poses(
+        void estimateBoardPoses(
             const std::vector<int>& marker_ids,
             const std::vector<std::vector<cv::Point2f>>& marker_corners,
             std::vector<ros_aruco_opencv_msgs::msg::BoardPose>& board_poses,
@@ -98,7 +98,7 @@ namespace ros_aruco_opencv {
         /**
          * @brief Updates the 3D object points of the marker corners based on the marker size
          */
-        void update_marker_object_points(double marker_size);
+        void updateMarkerObjectPoints(double marker_size);
 
         /**
          * @brief Selects the best pose from multiple candidates based on the given strategy
@@ -108,7 +108,7 @@ namespace ros_aruco_opencv {
          * @param selector_config Configuration for pose selection
          * @return Index of the selected pose. Returns -1 if no valid pose is found.
          */
-        ssize_t select_pose_from_candidates(
+        ssize_t selectPoseFromCandidates(
             const std::vector<cv::Vec3d>& rotations,
             const std::vector<cv::Vec3d>& translations,
             const std::vector<double>& reproj_errors,
@@ -117,15 +117,15 @@ namespace ros_aruco_opencv {
 
         ros2_fmt_logger::Logger logger;
 
-        cv::Ptr<cv::aruco::Dictionary> dictionary_;
-        cv::Ptr<cv::aruco::DetectorParameters> aruco_parameters_;
-        cv::Mat camera_matrix_;
-        cv::Mat distortion_coeffs_;
-        cv::Mat marker_obj_points_;
-        std::vector<std::pair<std::string, cv::Ptr<cv::aruco::Board>>> boards_;
+        cv::Ptr<cv::aruco::Dictionary> dictionary;
+        cv::Ptr<cv::aruco::DetectorParameters> aruco_parameters;
+        cv::Mat camera_matrix;
+        cv::Mat distortion_coeffs;
+        cv::Mat marker_obj_points;
+        std::vector<std::pair<std::string, cv::Ptr<cv::aruco::Board>>> boards;
 
-        DetectorParams params_{};
+        DetectorParams params{};
 
-        mutable std::mutex intrinsics_mutex_;
+        mutable std::mutex intrinsics_mutex;
     };
 }

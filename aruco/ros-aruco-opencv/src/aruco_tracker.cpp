@@ -52,70 +52,70 @@ namespace ros_aruco_opencv {
         ros2_fmt_logger::Logger logger;
 
         // Parameters
-        CoreParams params_;
-        DetectorParams detector_params_;
-        cv::Ptr<cv::aruco::DetectorParameters> aruco_parameters_;
-        bool transform_poses_ = false;
+        CoreParams params;
+        DetectorParams detector_params;
+        cv::Ptr<cv::aruco::DetectorParameters> aruco_parameters;
+        bool transform_poses = false;
 
         // ROS
-        OnSetParametersCallbackHandle::SharedPtr on_set_parameter_callback_handle_;
-        PostSetParametersCallbackHandle::SharedPtr post_set_parameter_callback_handle_;
-        rclcpp_lifecycle::LifecyclePublisher<ros_aruco_opencv_msgs::msg::ArucoDetections>::SharedPtr detection_pub_;
-        rclcpp_lifecycle::LifecyclePublisher<sensor_msgs::msg::Image>::SharedPtr debug_pub_;
-        rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr cam_info_sub_;
-        rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr img_sub_;
-        rclcpp::Subscription<sensor_msgs::msg::CompressedImage>::SharedPtr compressed_img_sub_;
-        rclcpp::Time last_msg_stamp_;
-        bool cam_info_retrieved_ = false;
-        rclcpp::Time callback_start_time_;
+        OnSetParametersCallbackHandle::SharedPtr on_set_parameter_callback_handle;
+        PostSetParametersCallbackHandle::SharedPtr post_set_parameter_callback_handle;
+        rclcpp_lifecycle::LifecyclePublisher<ros_aruco_opencv_msgs::msg::ArucoDetections>::SharedPtr detection_pub;
+        rclcpp_lifecycle::LifecyclePublisher<sensor_msgs::msg::Image>::SharedPtr debug_pub;
+        rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr cam_info_sub;
+        rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr img_sub;
+        rclcpp::Subscription<sensor_msgs::msg::CompressedImage>::SharedPtr compressed_img_sub;
+        rclcpp::Time last_msg_stamp;
+        bool cam_info_retrieved = false;
+        rclcpp::Time callback_start_time;
 
         // Aruco
-        std::vector<std::pair<std::string, cv::Ptr<cv::aruco::Board>>> boards_;
-        std::unique_ptr<ArucoDetector> detector_;
+        std::vector<std::pair<std::string, cv::Ptr<cv::aruco::Board>>> boards;
+        std::unique_ptr<ArucoDetector> detector;
 
         // Tf2
-        std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
-        std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
-        std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
+        std::shared_ptr<tf2_ros::Buffer> tf_buffer;
+        std::shared_ptr<tf2_ros::TransformListener> tf_listener;
+        std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster;
 
     public:
         explicit ArucoTracker(const rclcpp::NodeOptions& options)
             : LifecycleNode("aruco_tracker", options), logger(get_logger()) {
-            declare_parameters();
+            declareParameters();
         }
 
         CallbackReturn on_configure(const rclcpp_lifecycle::State& /*previous_state*/) override {
             logger.info("Configuring");
 
             #if CV_VERSION_MAJOR > 4 || CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7
-            aruco_parameters_ = cv::makePtr<cv::aruco::DetectorParameters>();
+            aruco_parameters = cv::makePtr<cv::aruco::DetectorParameters>();
             #else
-            aruco_parameters_ = cv::aruco::DetectorParameters::create();
+            aruco_parameters = cv::aruco::DetectorParameters::create();
             #endif
 
-            retrieve_parameters();
+            retrieveParameters();
 
-            if (!ARUCO_DICT_MAP.contains(params_.marker_dict)) {
-                logger.error("Unsupported dictionary name: {}", params_.marker_dict);
+            if (!ARUCO_DICT_MAP.contains(params.marker_dict)) {
+                logger.error("Unsupported dictionary name: {}", params.marker_dict);
                 return CallbackReturn::FAILURE;
             }
 
-            detector_ = std::make_unique<ArucoDetector>(get_logger().get_child("ArucoDetector"));
-            detector_->set_dictionary(params_.marker_dict);
-            detector_->set_detector_parameters(detector_params_);
-            detector_->set_aruco_parameters(aruco_parameters_);
+            detector = std::make_unique<ArucoDetector>(get_logger().get_child("ArucoDetector"));
+            detector->setDictionary(params.marker_dict);
+            detector->setDetectorParameters(detector_params);
+            detector->setArucoParameters(aruco_parameters);
 
-            if (!params_.board_descriptions_path.empty()) {
-                load_boards();
+            if (!params.board_descriptions_path.empty()) {
+                loadBoards();
             }
-            detector_->set_boards(boards_);
+            detector->setBoards(boards);
 
-            if (params_.publish_tf) {
-                tf_broadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(*this);
+            if (params.publish_tf) {
+                tf_broadcaster = std::make_shared<tf2_ros::TransformBroadcaster>(*this);
             }
 
-            detection_pub_ = create_publisher<ros_aruco_opencv_msgs::msg::ArucoDetections>("aruco_detections", 5);
-            debug_pub_ = create_publisher<sensor_msgs::msg::Image>("~/debug", 5);
+            detection_pub = create_publisher<ros_aruco_opencv_msgs::msg::ArucoDetections>("aruco_detections", 5);
+            debug_pub = create_publisher<sensor_msgs::msg::Image>("~/debug", 5);
 
             return CallbackReturn::SUCCESS;
         }
@@ -123,56 +123,56 @@ namespace ros_aruco_opencv {
         CallbackReturn on_activate(const rclcpp_lifecycle::State& state) override {
             logger.info("Activating");
 
-            if (transform_poses_) {
-                tf_buffer_ = std::make_shared<tf2_ros::Buffer>(get_clock());
-                tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+            if (transform_poses) {
+                tf_buffer = std::make_shared<tf2_ros::Buffer>(get_clock());
+                tf_listener = std::make_shared<tf2_ros::TransformListener>(*tf_buffer);
             }
 
             LifecycleNode::on_activate(state);
 
-            detection_pub_->on_activate();
-            debug_pub_->on_activate();
+            detection_pub->on_activate();
+            debug_pub->on_activate();
 
-            on_set_parameter_callback_handle_ = add_on_set_parameters_callback([this](const std::vector<rclcpp::Parameter>& parameters) {
-                return callback_on_set_parameters(parameters);
+            on_set_parameter_callback_handle = add_on_set_parameters_callback([this](const std::vector<rclcpp::Parameter>& parameters) {
+                return callbackOnSetParameters(parameters);
             });
-            post_set_parameter_callback_handle_ = add_post_set_parameters_callback([this](const std::vector<rclcpp::Parameter>& parameters) {
-                callback_post_set_parameters(parameters);
+            post_set_parameter_callback_handle = add_post_set_parameters_callback([this](const std::vector<rclcpp::Parameter>& parameters) {
+                callbackPostSetParameters(parameters);
             });
 
             logger.info("Waiting for first camera info...");
 
-            cam_info_retrieved_ = false;
+            cam_info_retrieved = false;
 
-            const std::string image_topic = rclcpp::expand_topic_or_service_name(params_.cam_base_topic, this->get_name(), this->get_namespace());
+            const std::string image_topic = rclcpp::expand_topic_or_service_name(params.cam_base_topic, this->get_name(), this->get_namespace());
             const std::string cam_info_topic = image_transport::getCameraInfoTopic(image_topic);
 
-            cam_info_sub_ = create_subscription<sensor_msgs::msg::CameraInfo>(
+            cam_info_sub = create_subscription<sensor_msgs::msg::CameraInfo>(
                 cam_info_topic, 1,
                 [this](const sensor_msgs::msg::CameraInfo::ConstSharedPtr& cam_info) {
-                    callback_camera_info(cam_info);
+                    callbackCameraInfo(cam_info);
                 }
             );
 
             rmw_qos_profile_t image_sub_qos = rmw_qos_profile_default;
-            image_sub_qos.reliability = static_cast<rmw_qos_reliability_policy_t>(params_.qos_rel);
-            image_sub_qos.durability = static_cast<rmw_qos_durability_policy_t>(params_.qos_dur);
-            image_sub_qos.depth = params_.qos_depth;
+            image_sub_qos.reliability = static_cast<rmw_qos_reliability_policy_t>(params.qos_rel);
+            image_sub_qos.durability = static_cast<rmw_qos_durability_policy_t>(params.qos_dur);
+            image_sub_qos.depth = params.qos_depth;
 
             const auto qos = rclcpp::QoS(rclcpp::QoSInitialization::from_rmw(image_sub_qos), image_sub_qos);
 
-            if (params_.image_sub_compressed) {
-                compressed_img_sub_ = create_subscription<sensor_msgs::msg::CompressedImage>(
+            if (params.image_sub_compressed) {
+                compressed_img_sub = create_subscription<sensor_msgs::msg::CompressedImage>(
                     fmt::format("{}/{}", image_topic, "compressed"), qos,
                     [this](const sensor_msgs::msg::CompressedImage::ConstSharedPtr& img_msg) {
-                        callback_compressed_image(img_msg);
+                        callbackCompressedImage(img_msg);
                     }
                 );
             } else {
-                img_sub_ = create_subscription<sensor_msgs::msg::Image>(
+                img_sub = create_subscription<sensor_msgs::msg::Image>(
                     image_topic, qos,
                     [this](const sensor_msgs::msg::Image::ConstSharedPtr& img_msg) {
-                        callback_image(img_msg);
+                        callbackImage(img_msg);
                     }
                 );
             }
@@ -183,16 +183,16 @@ namespace ros_aruco_opencv {
         CallbackReturn on_deactivate(const rclcpp_lifecycle::State& /*state*/) override {
             logger.info("Deactivating");
 
-            on_set_parameter_callback_handle_.reset();
-            post_set_parameter_callback_handle_.reset();
-            cam_info_sub_.reset();
-            img_sub_.reset();
-            compressed_img_sub_.reset();
-            tf_listener_.reset();
-            tf_buffer_.reset();
+            on_set_parameter_callback_handle.reset();
+            post_set_parameter_callback_handle.reset();
+            cam_info_sub.reset();
+            img_sub.reset();
+            compressed_img_sub.reset();
+            tf_listener.reset();
+            tf_buffer.reset();
 
-            detection_pub_->on_deactivate();
-            debug_pub_->on_deactivate();
+            detection_pub->on_deactivate();
+            debug_pub->on_deactivate();
 
             return CallbackReturn::SUCCESS;
         }
@@ -200,12 +200,12 @@ namespace ros_aruco_opencv {
         CallbackReturn on_cleanup(const rclcpp_lifecycle::State& /*previous_state*/) override {
             logger.info("Cleaning up");
 
-            tf_broadcaster_.reset();
-            aruco_parameters_.reset();
-            detector_.reset();
-            detection_pub_.reset();
-            debug_pub_.reset();
-            boards_.clear();
+            tf_broadcaster.reset();
+            aruco_parameters.reset();
+            detector.reset();
+            detection_pub.reset();
+            debug_pub.reset();
+            boards.clear();
 
             return CallbackReturn::SUCCESS;
         }
@@ -213,49 +213,49 @@ namespace ros_aruco_opencv {
         CallbackReturn on_shutdown(const rclcpp_lifecycle::State& /*state*/) override {
             logger.info("Shutting down");
 
-            on_set_parameter_callback_handle_.reset();
-            post_set_parameter_callback_handle_.reset();
-            cam_info_sub_.reset();
-            img_sub_.reset();
-            compressed_img_sub_.reset();
-            tf_listener_.reset();
-            tf_buffer_.reset();
-            tf_broadcaster_.reset();
-            aruco_parameters_.reset();
-            detector_.reset();
-            detection_pub_.reset();
-            debug_pub_.reset();
-            boards_.clear();
+            on_set_parameter_callback_handle.reset();
+            post_set_parameter_callback_handle.reset();
+            cam_info_sub.reset();
+            img_sub.reset();
+            compressed_img_sub.reset();
+            tf_listener.reset();
+            tf_buffer.reset();
+            tf_broadcaster.reset();
+            aruco_parameters.reset();
+            detector.reset();
+            detection_pub.reset();
+            debug_pub.reset();
+            boards.clear();
 
             return CallbackReturn::SUCCESS;
         }
 
     protected:
-        void declare_parameters() {
+        void declareParameters() {
             declare_all_parameters(*this);
         }
 
-        void retrieve_parameters() {
-            params_ = retrieve_core_parameters(*this);
-            detector_params_ = retrieve_detector_parameters(*this);
+        void retrieveParameters() {
+            params = retrieve_core_parameters(*this);
+            detector_params = retrieve_detector_parameters(*this);
 
-            logger.info("Assume images are rectified: {}", params_.image_is_rectified ? "YES" : "NO");
-            if (params_.output_frame.empty()) {
+            logger.info("Assume images are rectified: {}", params.image_is_rectified ? "YES" : "NO");
+            if (params.output_frame.empty()) {
                 logger.info("Marker detections will be published in the camera frame");
-                transform_poses_ = false;
+                transform_poses = false;
             } else {
-                logger.info("Marker detections will be transformed to \'{}\' frame", params_.output_frame);
-                transform_poses_ = true;
+                logger.info("Marker detections will be transformed to \'{}\' frame", params.output_frame);
+                transform_poses = true;
             }
-            logger.info("TF publishing is {}", params_.publish_tf ? "enabled" : "disabled");
-            logger.info("Marker size: {} meters", detector_params_.marker_size);
-            logger.info("Pose selector strategy: {}", magic_enum::enum_name(detector_params_.pose_selector.strategy));
+            logger.info("TF publishing is {}", params.publish_tf ? "enabled" : "disabled");
+            logger.info("Marker size: {} meters", detector_params.marker_size);
+            logger.info("Pose selector strategy: {}", magic_enum::enum_name(detector_params.pose_selector.strategy));
             logger.info("Aruco Parameters:");
 
-            retrieve_aruco_parameters(*this, aruco_parameters_, true);
+            retrieve_aruco_parameters(*this, aruco_parameters, true);
         }
 
-        rcl_interfaces::msg::SetParametersResult callback_on_set_parameters(const std::vector<rclcpp::Parameter>& parameters) const {
+        rcl_interfaces::msg::SetParametersResult callbackOnSetParameters(const std::vector<rclcpp::Parameter>& parameters) const {
             auto result = validate_core_parameters(parameters);
             if (!result.successful) {
                 logger.error("Error while validating parameters: {}", result.reason);
@@ -267,48 +267,48 @@ namespace ros_aruco_opencv {
             return result;
         }
 
-        void callback_post_set_parameters(const std::vector<rclcpp::Parameter>& parameters) {
-            update_dynamic_parameters(*this, parameters, detector_params_, aruco_parameters_);
+        void callbackPostSetParameters(const std::vector<rclcpp::Parameter>& parameters) {
+            update_dynamic_parameters(*this, parameters, detector_params, aruco_parameters);
 
-            detector_->set_detector_parameters(detector_params_);
-            detector_->set_aruco_parameters(aruco_parameters_);
+            detector->setDetectorParameters(detector_params);
+            detector->setArucoParameters(aruco_parameters);
         }
 
-        void load_boards() {
-            logger.info("Trying to load board descriptions from {}", params_.board_descriptions_path);
+        void loadBoards() {
+            logger.info("Trying to load board descriptions from {}", params.board_descriptions_path);
 
             std::vector<std::pair<std::string, cv::Ptr<cv::aruco::Board>>> loaded;
-            if (std::string err; !BoardLoader::load_from_file(params_.board_descriptions_path, detector_->get_dictionary(),
-                                                              loaded, err)) {
+            if (std::string err; !BoardLoader::loadFromFile(params.board_descriptions_path, detector->getDictionary(),
+                                                            loaded, err)) {
                 logger.error("Error loading board from file: {}", err);
                 return;
             }
-            boards_ = std::move(loaded);
-            for (const auto& name : boards_ | std::views::keys) {
+            boards = std::move(loaded);
+            for (const auto& name : boards | std::views::keys) {
                 logger.info("Successfully loaded configuration for board '{}'", name);
             }
         }
 
-        void callback_camera_info(const sensor_msgs::msg::CameraInfo::ConstSharedPtr& cam_info) {
-            detector_->update_camera_info(*cam_info, params_.image_is_rectified);
+        void callbackCameraInfo(const sensor_msgs::msg::CameraInfo::ConstSharedPtr& cam_info) {
+            detector->updateCameraInfo(*cam_info, params.image_is_rectified);
 
-            if (!cam_info_retrieved_) {
+            if (!cam_info_retrieved) {
                 logger.info("First camera info retrieved.");
-                cam_info_retrieved_ = true;
+                cam_info_retrieved = true;
             }
         }
 
-        void callback_compressed_image(const sensor_msgs::msg::CompressedImage::ConstSharedPtr& img_msg) {
-            if (!should_process_img_msg(img_msg)) {
+        void callbackCompressedImage(const sensor_msgs::msg::CompressedImage::ConstSharedPtr& img_msg) {
+            if (!shouldProcessImgMsg(img_msg)) {
                 return;
             }
 
             const auto cv_ptr = cv_bridge::toCvCopy(img_msg, "bgr8");
-            process_image(cv_ptr);
+            processImage(cv_ptr);
         }
 
-        void callback_image(const sensor_msgs::msg::Image::ConstSharedPtr& img_msg) {
-            if (!should_process_img_msg(img_msg)) {
+        void callbackImage(const sensor_msgs::msg::Image::ConstSharedPtr& img_msg) {
+            if (!shouldProcessImgMsg(img_msg)) {
                 return;
             }
 
@@ -318,37 +318,37 @@ namespace ros_aruco_opencv {
             } else {
                 cv_ptr = cv_bridge::toCvShare(img_msg);
             }
-            process_image(cv_ptr);
+            processImage(cv_ptr);
         }
 
         template <typename ImgMsgT>
-        bool should_process_img_msg(const ImgMsgT& img_msg) {
+        bool shouldProcessImgMsg(const ImgMsgT& img_msg) {
             // NOLINTNEXTLINE(*-pro-type-reinterpret-cast)
             logger.debug("Image message address [SUBSCRIBE]:\t{}", reinterpret_cast<const void*>(img_msg.get()));
 
-            if (!cam_info_retrieved_) {
+            if (!cam_info_retrieved) {
                 logger.debug("Camera info not retrieved yet. Ignoring image...");
                 return false;
             }
 
-            if (img_msg->header.stamp == last_msg_stamp_) {
+            if (img_msg->header.stamp == last_msg_stamp) {
                 logger.debug("The new image has the same timestamp as the previous one (duplicate frame?). Ignoring...");
                 return false;
             }
 
-            last_msg_stamp_ = img_msg->header.stamp;
+            last_msg_stamp = img_msg->header.stamp;
 
             // We're ready to go, remember the current time to measure callback performance.
-            callback_start_time_ = get_clock()->now();
+            callback_start_time = get_clock()->now();
 
             return true;
         }
 
-        void process_image(const cv_bridge::CvImageConstPtr& cv_ptr) {
+        void processImage(const cv_bridge::CvImageConstPtr& cv_ptr) {
             std::vector<int> marker_ids;
             std::vector<std::vector<cv::Point2f>> marker_corners;
             std::vector<std::vector<cv::Point2f>> rejected_corners;
-            detector_->detect(cv_ptr->image, marker_ids, marker_corners, rejected_corners);
+            detector->detect(cv_ptr->image, marker_ids, marker_corners, rejected_corners);
 
             std::vector<cv::Vec3d> rotations_final;
             std::vector<cv::Vec3d> translations_final;
@@ -357,14 +357,14 @@ namespace ros_aruco_opencv {
             detections.header.frame_id = cv_ptr->header.frame_id;
             detections.header.stamp = cv_ptr->header.stamp;
 
-            detector_->estimate_marker_poses(marker_ids, marker_corners, detections.markers, rotations_final, translations_final);
+            detector->estimateMarkerPoses(marker_ids, marker_corners, detections.markers, rotations_final, translations_final);
 
             for (auto& marker : detections.markers) {
                 marker.header.frame_id = cv_ptr->header.frame_id;
                 marker.header.stamp = cv_ptr->header.stamp;
             }
 
-            detector_->estimate_board_poses(marker_ids, marker_corners, detections.boards, rotations_final, translations_final);
+            detector->estimateBoardPoses(marker_ids, marker_corners, detections.boards, rotations_final, translations_final);
 
             detections.rejected_markers.resize(rejected_corners.size());
             for (auto i = 0u; i < rejected_corners.size(); ++i) {
@@ -379,13 +379,13 @@ namespace ros_aruco_opencv {
                 }
             }
 
-            if (transform_poses_ && (!detections.markers.empty() || !detections.boards.empty())) {
-                detections.header.frame_id = params_.output_frame;
+            if (transform_poses && (!detections.markers.empty() || !detections.boards.empty())) {
+                detections.header.frame_id = params.output_frame;
                 geometry_msgs::msg::TransformStamped cam_to_output;
                 // Retrieve camera -> output_frame transform
                 try {
-                    cam_to_output = tf_buffer_->lookupTransform(
-                        params_.output_frame,
+                    cam_to_output = tf_buffer->lookupTransform(
+                        params.output_frame,
                         cv_ptr->header.frame_id,
                         cv_ptr->header.stamp,
                         rclcpp::Duration::from_seconds(1.0)
@@ -402,7 +402,7 @@ namespace ros_aruco_opencv {
                 }
             }
 
-            if (params_.publish_tf && !detections.markers.empty()) {
+            if (params.publish_tf && !detections.markers.empty()) {
                 std::vector<geometry_msgs::msg::TransformStamped> transforms;
                 for (auto& marker_pose : detections.markers) {
                     geometry_msgs::msg::TransformStamped transform;
@@ -424,12 +424,12 @@ namespace ros_aruco_opencv {
                     transform.transform = tf2::toMsg(tf_transform);
                     transforms.push_back(transform);
                 }
-                tf_broadcaster_->sendTransform(transforms);
+                tf_broadcaster->sendTransform(transforms);
             }
 
-            detection_pub_->publish(detections);
+            detection_pub->publish(detections);
 
-            if (debug_pub_->get_subscription_count() > 0) {
+            if (debug_pub->get_subscription_count() > 0) {
                 auto debug_cv_ptr = std::make_shared<cv_bridge::CvImage>();
                 debug_cv_ptr->header = cv_ptr->header;
                 debug_cv_ptr->encoding = cv_ptr->encoding;
@@ -442,7 +442,7 @@ namespace ros_aruco_opencv {
                 {
                     cv::Mat camera_matrix;
                     cv::Mat distortion_coeffs;
-                    detector_->get_intrinsics(camera_matrix, distortion_coeffs);
+                    detector->getIntrinsics(camera_matrix, distortion_coeffs);
 
                     for (auto i = 0u; i < rotations_final.size(); i++) {
                         cv::drawFrameAxes(
@@ -457,12 +457,12 @@ namespace ros_aruco_opencv {
 
                 auto debug_img = std::make_unique<sensor_msgs::msg::Image>();
                 debug_cv_ptr->toImageMsg(*debug_img);
-                debug_pub_->publish(std::move(debug_img));
+                debug_pub->publish(std::move(debug_img));
             }
 
             auto callback_end_time = get_clock()->now();
-            double whole_callback_duration = (callback_end_time - callback_start_time_).seconds();
-            double image_send_duration = (callback_start_time_ - cv_ptr->header.stamp).seconds();
+            double whole_callback_duration = (callback_end_time - callback_start_time).seconds();
+            double image_send_duration = (callback_start_time - cv_ptr->header.stamp).seconds();
 
             logger.debug(
                 "Image callback completed. The callback started {:.4f}s after the image frame was grabbed and completed its execution in {:.4f} s.",

@@ -38,7 +38,7 @@ namespace ros_aruco_opencv {
 
     class BoardLoader {
     public:
-        static bool load_from_file(
+        static bool loadFromFile(
             const std::string& path,
             const cv::Ptr<cv::aruco::Dictionary>& dictionary,
             std::vector<std::pair<std::string, cv::Ptr<cv::aruco::Board>>>& out_boards,
