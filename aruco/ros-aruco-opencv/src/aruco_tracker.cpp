@@ -18,8 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-#include <chrono>
-#include <mutex>
 #include <ranges>
 #include <cv_bridge/cv_bridge.hpp>
 #include <image_transport/camera_common.hpp>
@@ -29,7 +27,6 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_broadcaster.h>
 #include <tf2_ros/transform_listener.h>
-#include <yaml-cpp/yaml.h>
 #include <rcl_interfaces/msg/set_parameters_result.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
@@ -431,7 +428,7 @@ namespace ros_aruco_opencv {
                 detection_pub->publish(detections);
 
                 if (debug_pub->get_subscription_count() > 0) {
-                    auto debug_cv_ptr = std::make_shared<cv_bridge::CvImage>();
+                    const auto debug_cv_ptr = std::make_shared<cv_bridge::CvImage>();
                     debug_cv_ptr->header = cv_ptr->header;
                     debug_cv_ptr->encoding = cv_ptr->encoding;
                     debug_cv_ptr->image = cv_ptr->image.clone();
@@ -461,7 +458,7 @@ namespace ros_aruco_opencv {
                     debug_pub->publish(std::move(debug_img));
                 }
 
-                auto callback_end_time = get_clock()->now();
+                const auto callback_end_time = get_clock()->now();
                 double whole_callback_duration = (callback_end_time - callback_start_time).seconds();
                 double image_send_duration = (callback_start_time - cv_ptr->header.stamp).seconds();
 

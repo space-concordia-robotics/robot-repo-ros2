@@ -20,10 +20,10 @@
 
 #include "ros_aruco_opencv/board_loader.hpp"
 
+#include <cstddef>
 #include <numeric>
-#include <fmt/compile.h>
-
-#include "yaml-cpp/yaml.h"
+#include <fmt/format.h>
+#include <yaml-cpp/yaml.h>
 
 namespace ros_aruco_opencv {
     namespace {
@@ -45,7 +45,7 @@ namespace ros_aruco_opencv {
 
         cv::Ptr<cv::aruco::Board> make_grid_board(const BoardDescription& description, const cv::Ptr<cv::aruco::Dictionary>& dict) {
             #if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
-            std::vector<int> ids(description.markers_x * description.markers_y);
+            auto ids = std::vector<int>(static_cast<std::size_t>(description.markers_x * description.markers_y));
             std::ranges::iota(ids, description.first_id);
             cv::Ptr<cv::aruco::Board> board = cv::makePtr<cv::aruco::GridBoard>(
                 cv::Size(description.markers_x, description.markers_y), description.marker_size, description.separation, *dict, ids
@@ -105,7 +105,7 @@ namespace ros_aruco_opencv {
                 error_message = fmt::format("Failed to parse board: {}", perr);
                 return false;
             }
-            auto board = make_grid_board(board_description, dictionary);
+            const auto board = make_grid_board(board_description, dictionary);
             out_boards.emplace_back(board_description.name, board);
         }
         return true;

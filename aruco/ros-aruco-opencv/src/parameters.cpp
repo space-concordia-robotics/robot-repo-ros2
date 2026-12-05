@@ -24,7 +24,6 @@
 #include <string>
 #include <vector>
 #include <opencv2/aruco.hpp>
-#include <opencv2/calib3d.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
 
@@ -196,7 +195,8 @@ namespace ros_aruco_opencv {
         return out;
     }
 
-    void retrieve_aruco_parameters(rclcpp_lifecycle::LifecycleNode& node, cv::Ptr<cv::aruco::DetectorParameters>& detector_parameters, bool log_values) {
+    void retrieve_aruco_parameters(const rclcpp_lifecycle::LifecycleNode& node, const cv::Ptr<cv::aruco::DetectorParameters>& detector_parameters,
+                                   bool log_values) {
         node.get_parameter("aruco.adaptiveThreshWinSizeMin", detector_parameters->adaptiveThreshWinSizeMin);
         node.get_parameter("aruco.adaptiveThreshWinSizeMax", detector_parameters->adaptiveThreshWinSizeMax);
         node.get_parameter("aruco.adaptiveThreshWinSizeStep", detector_parameters->adaptiveThreshWinSizeStep);
@@ -215,7 +215,7 @@ namespace ros_aruco_opencv {
         node.get_parameter("aruco.errorCorrectionRate", detector_parameters->errorCorrectionRate);
 
         #if CV_VERSION_MAJOR > 4 || CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7
-        int refine_method = 0;
+        auto refine_method = 0;
         node.get_parameter("aruco.cornerRefinementMethod", refine_method);
         detector_parameters->cornerRefinementMethod = static_cast<cv::aruco::CornerRefineMethod>(refine_method);
         #else
@@ -363,12 +363,12 @@ namespace ros_aruco_opencv {
     }
 
     void update_dynamic_parameters(
-        rclcpp_lifecycle::LifecycleNode& node,
+        const rclcpp_lifecycle::LifecycleNode& node,
         const std::vector<rclcpp::Parameter>& parameters,
         DetectorParams& detector_params,
-        cv::Ptr<cv::aruco::DetectorParameters>& aruco_parameters
+        const cv::Ptr<cv::aruco::DetectorParameters>& aruco_parameters
     ) {
-        bool aruco_param_changed = false;
+        auto aruco_param_changed = false;
         for (auto&& param : parameters) {
             if (param.get_name() == "marker_size") {
                 detector_params.marker_size = param.as_double();

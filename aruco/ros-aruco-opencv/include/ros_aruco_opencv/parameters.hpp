@@ -23,7 +23,6 @@
 #include <string>
 #include <vector>
 #include <opencv2/aruco.hpp>
-#include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
 
 namespace ros_aruco_opencv {
@@ -41,7 +40,7 @@ namespace ros_aruco_opencv {
     };
 
     /// @brief Strategy for selecting the best pose among multiple candidates
-    enum class PoseSelectorStrategy {
+    enum class PoseSelectorStrategy : std::uint8_t {
         /// Select pose with the lowest reprojection error
         REPROJECTION_ERROR,
         /// Select pose with the plane normal most parallel to camera view direction
@@ -67,16 +66,17 @@ namespace ros_aruco_opencv {
     void declare_detector_parameters(rclcpp_lifecycle::LifecycleNode& node);
 
     CoreParams retrieve_core_parameters(rclcpp_lifecycle::LifecycleNode& node);
-    void retrieve_aruco_parameters(rclcpp_lifecycle::LifecycleNode& node, cv::Ptr<cv::aruco::DetectorParameters>& detector_parameters, bool log_values = false);
+    void retrieve_aruco_parameters(const rclcpp_lifecycle::LifecycleNode& node, const cv::Ptr<cv::aruco::DetectorParameters>& detector_parameters,
+                                   bool log_values = false);
     DetectorParams retrieve_detector_parameters(const rclcpp_lifecycle::LifecycleNode& node);
 
     rcl_interfaces::msg::SetParametersResult validate_core_parameters(const std::vector<rclcpp::Parameter>& parameters);
     rcl_interfaces::msg::SetParametersResult validate_detector_parameters(const std::vector<rclcpp::Parameter>& parameters);
 
     void update_dynamic_parameters(
-        rclcpp_lifecycle::LifecycleNode& node,
+        const rclcpp_lifecycle::LifecycleNode& node,
         const std::vector<rclcpp::Parameter>& parameters,
         DetectorParams& detector_params,
-        cv::Ptr<cv::aruco::DetectorParameters>& aruco_parameters
+        const cv::Ptr<cv::aruco::DetectorParameters>& aruco_parameters
     );
 }

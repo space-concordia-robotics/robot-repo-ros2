@@ -63,7 +63,7 @@ namespace ros_aruco_opencv {
             }
             // For rectified images, distortion is assumed zero or already handled; keep current or zero.
         } else {
-            for (int i = 0; i < 9; ++i) {
+            for (auto i = 0; i < 9; ++i) {
                 camera_matrix.at<double>(i / 3, i % 3) = cam_info.k.at(i);
             }
             distortion_coeffs = cv::Mat(cam_info.d, true);
@@ -276,9 +276,9 @@ namespace ros_aruco_opencv {
                 logger.info("Selecting pose with plane normal most parallel to the camera Z-axis.");
             }
 
-            double min_cosine = 1.0;
+            auto min_cosine = 1.0;
             for (size_t i = 0; i < rotations.size(); ++i) {
-                cv::Mat R;
+                cv::Mat R; // NOLINT(*-identifier-naming, *-identifier-length)
                 cv::Rodrigues(rotations.at(i), R);
                 cv::Vec3d z_axis = R.col(2);
                 const double cosine = z_axis[2];
