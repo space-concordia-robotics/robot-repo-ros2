@@ -26,55 +26,57 @@
 #include "yaml-cpp/yaml.h"
 
 namespace ros_aruco_opencv {
-    static bool parse_board(const YAML::Node& desc, BoardDescription& out, std::string& err) {
-        try {
-            out.name = desc["name"].as<std::string>();
-            out.frame_at_center = desc["frame_at_center"].as<bool>();
-            out.markers_x = desc["markers_x"].as<int>();
-            out.markers_y = desc["markers_y"].as<int>();
-            out.marker_size = desc["marker_size"].as<double>();
-            out.separation = desc["separation"].as<double>();
-            out.first_id = desc["first_id"].as<int>();
-            return true;
-        } catch (const YAML::Exception& e) {
-            err = e.what();
-            return false;
-        }
-    }
-
-    static cv::Ptr<cv::aruco::Board> make_grid_board(const BoardDescription& description, const cv::Ptr<cv::aruco::Dictionary>& dict) {
-        #if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
-        std::vector<int> ids(description.markers_x * description.markers_y);
-        std::ranges::iota(ids, description.first_id);
-        cv::Ptr<cv::aruco::Board> board = cv::makePtr<cv::aruco::GridBoard>(
-            cv::Size(description.markers_x, description.markers_y), description.marker_size, description.separation, *dict, ids
-        );
-        #else
-        cv::Ptr<cv::aruco::Board> board = cv::aruco::GridBoard::create(
-            description.markers_x, description.markers_y, description.marker_size, description.separation, dict, description.first_id
-        );
-        #endif
-        if (!description.frame_at_center) {
-            return board;
-        }
-        const double offset_x = (description.markers_x * (description.marker_size + description.separation) - description.separation) / 2.0;
-        const double offset_y = (description.markers_y * (description.marker_size + description.separation) - description.separation) / 2.0;
-        #if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
-        auto obj_points = std::vector(board->getObjPoints());
-        #else
-        auto obj_points = std::vector(board->objPoints);
-        #endif
-        for (auto& obj : obj_points) {
-            for (auto& point : obj) {
-                point.x -= offset_x;
-                point.y -= offset_y;
+    namespace {
+        bool parse_board(const YAML::Node& desc, BoardDescription& out, std::string& err) {
+            try {
+                out.name = desc["name"].as<std::string>();
+                out.frame_at_center = desc["frame_at_center"].as<bool>();
+                out.markers_x = desc["markers_x"].as<int>();
+                out.markers_y = desc["markers_y"].as<int>();
+                out.marker_size = desc["marker_size"].as<double>();
+                out.separation = desc["separation"].as<double>();
+                out.first_id = desc["first_id"].as<int>();
+                return true;
+            } catch (const YAML::Exception& e) {
+                err = e.what();
+                return false;
             }
         }
-        #if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
-        return cv::makePtr<cv::aruco::Board>(obj_points, *dict, board->getIds());
-        #else
-        return cv::aruco::Board::create(obj_points, dict, board->ids);
-        #endif
+
+        cv::Ptr<cv::aruco::Board> make_grid_board(const BoardDescription& description, const cv::Ptr<cv::aruco::Dictionary>& dict) {
+            #if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
+            std::vector<int> ids(description.markers_x * description.markers_y);
+            std::ranges::iota(ids, description.first_id);
+            cv::Ptr<cv::aruco::Board> board = cv::makePtr<cv::aruco::GridBoard>(
+                cv::Size(description.markers_x, description.markers_y), description.marker_size, description.separation, *dict, ids
+            );
+            #else
+            cv::Ptr<cv::aruco::Board> board = cv::aruco::GridBoard::create(
+                description.markers_x, description.markers_y, description.marker_size, description.separation, dict, description.first_id
+            );
+            #endif
+            if (!description.frame_at_center) {
+                return board;
+            }
+            const double offset_x = (description.markers_x * (description.marker_size + description.separation) - description.separation) / 2.0;
+            const double offset_y = (description.markers_y * (description.marker_size + description.separation) - description.separation) / 2.0;
+            #if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
+            auto obj_points = std::vector(board->getObjPoints());
+            #else
+            auto obj_points = std::vector(board->objPoints);
+            #endif
+            for (auto& obj : obj_points) {
+                for (auto& point : obj) {
+                    point.x -= offset_x;
+                    point.y -= offset_y;
+                }
+            }
+            #if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
+            return cv::makePtr<cv::aruco::Board>(obj_points, *dict, board->getIds());
+            #else
+            return cv::aruco::Board::create(obj_points, dict, board->ids);
+            #endif
+        }
     }
 
     bool BoardLoader::loadFromFile(

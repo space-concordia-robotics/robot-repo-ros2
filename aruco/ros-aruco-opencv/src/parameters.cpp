@@ -31,57 +31,59 @@
 #include "ros_aruco_opencv/utils.hpp"
 
 namespace ros_aruco_opencv {
-    template <typename T>
-    void declare_param(rclcpp_lifecycle::LifecycleNode& node, const std::string& param_name, const T& default_value, const bool dynamic = false) {
-        rcl_interfaces::msg::ParameterDescriptor descriptor;
-        descriptor.read_only = !dynamic;
+    namespace {
+        template <typename T>
+        void declare_param(rclcpp_lifecycle::LifecycleNode& node, const std::string& param_name, const T& default_value, const bool dynamic = false) {
+            rcl_interfaces::msg::ParameterDescriptor descriptor;
+            descriptor.read_only = !dynamic;
 
-        node.declare_parameter(param_name, rclcpp::ParameterValue(default_value), descriptor);
-    }
-
-    template <typename T>
-    void get_param(rclcpp_lifecycle::LifecycleNode& node, const std::string& param_name, T& out_value, const std::string& log_info = "") {
-        node.get_parameter(param_name, out_value);
-
-        if (!log_info.empty()) {
-            RCLCPP_INFO_STREAM(node.get_logger(), log_info << out_value);
+            node.declare_parameter(param_name, rclcpp::ParameterValue(default_value), descriptor);
         }
-    }
 
-    inline void declare_param_int_range(
-        rclcpp_lifecycle::LifecycleNode& node,
-        const std::string& param_name,
-        const int default_value,
-        const int min_value,
-        const int max_value
-    ) {
-        rcl_interfaces::msg::ParameterDescriptor descriptor;
+        template <typename T>
+        void get_param(rclcpp_lifecycle::LifecycleNode& node, const std::string& param_name, T& out_value, const std::string& log_info = "") {
+            node.get_parameter(param_name, out_value);
 
-        auto range = rcl_interfaces::msg::IntegerRange();
-        range.from_value = min_value;
-        range.to_value = max_value;
+            if (!log_info.empty()) {
+                RCLCPP_INFO_STREAM(node.get_logger(), log_info << out_value);
+            }
+        }
 
-        descriptor.integer_range.push_back(range);
+        inline void declare_param_int_range(
+            rclcpp_lifecycle::LifecycleNode& node,
+            const std::string& param_name,
+            const int default_value,
+            const int min_value,
+            const int max_value
+        ) {
+            rcl_interfaces::msg::ParameterDescriptor descriptor;
 
-        node.declare_parameter(param_name, default_value, descriptor);
-    }
+            auto range = rcl_interfaces::msg::IntegerRange();
+            range.from_value = min_value;
+            range.to_value = max_value;
 
-    inline void declare_param_double_range(
-        rclcpp_lifecycle::LifecycleNode& node,
-        const std::string& param_name,
-        const double default_value,
-        const double min_value,
-        const double max_value
-    ) {
-        rcl_interfaces::msg::ParameterDescriptor descriptor;
+            descriptor.integer_range.push_back(range);
 
-        auto range = rcl_interfaces::msg::FloatingPointRange();
-        range.from_value = min_value;
-        range.to_value = max_value;
+            node.declare_parameter(param_name, default_value, descriptor);
+        }
 
-        descriptor.floating_point_range.push_back(range);
+        inline void declare_param_double_range(
+            rclcpp_lifecycle::LifecycleNode& node,
+            const std::string& param_name,
+            const double default_value,
+            const double min_value,
+            const double max_value
+        ) {
+            rcl_interfaces::msg::ParameterDescriptor descriptor;
 
-        node.declare_parameter(param_name, default_value, descriptor);
+            auto range = rcl_interfaces::msg::FloatingPointRange();
+            range.from_value = min_value;
+            range.to_value = max_value;
+
+            descriptor.floating_point_range.push_back(range);
+
+            node.declare_parameter(param_name, default_value, descriptor);
+        }
     }
 
     void declare_all_parameters(rclcpp_lifecycle::LifecycleNode& node) {
