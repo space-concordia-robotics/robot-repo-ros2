@@ -27,7 +27,6 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_broadcaster.h>
 #include <tf2_ros/transform_listener.h>
-#include <rcl_interfaces/msg/set_parameters_result.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
 #include <sensor_msgs/image_encodings.hpp>
@@ -35,9 +34,9 @@
 #include <sensor_msgs/msg/image.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
+#include "ros_aruco_opencv/aruco_tracker_parameters.hpp"
 #include "ros_aruco_opencv/board_loader.hpp"
 #include "ros_aruco_opencv/detector.hpp"
-#include "ros_aruco_opencv/parameters.hpp"
 #include "ros_aruco_opencv/utils.hpp"
 #include "ros_aruco_opencv_msgs/msg/aruco_detections.hpp"
 
@@ -50,14 +49,13 @@ namespace ros_aruco_opencv {
             ros2_fmt_logger::Logger logger;
 
             // Parameters
-            CoreParams params;
-            DetectorParams detector_params;
-            cv::Ptr<cv::aruco::DetectorParameters> aruco_parameters;
+            ParamListener param_listener;
+            Params params;
+            DetectorParams detector_params = {};
+            std::shared_ptr<cv::aruco::DetectorParameters> aruco_parameters;
             bool transform_poses = false;
 
             // ROS
-            OnSetParametersCallbackHandle::SharedPtr on_set_parameter_callback_handle;
-            PostSetParametersCallbackHandle::SharedPtr post_set_parameter_callback_handle;
             rclcpp_lifecycle::LifecyclePublisher<ros_aruco_opencv_msgs::msg::ArucoDetections>::SharedPtr detection_pub;
             rclcpp_lifecycle::LifecyclePublisher<sensor_msgs::msg::Image>::SharedPtr debug_pub;
             rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr cam_info_sub;
@@ -78,9 +76,7 @@ namespace ros_aruco_opencv {
 
         public:
             explicit ArucoTracker(const rclcpp::NodeOptions& options)
-                : LifecycleNode("aruco_tracker", options), logger(get_logger()) {
-                declareParameters();
-            }
+                : LifecycleNode("aruco_tracker", options), logger(get_logger()), param_listener(this) {}
 
             CallbackReturn on_configure(const rclcpp_lifecycle::State& /*previous_state*/) override {
                 logger.info("Configuring");
@@ -131,11 +127,14 @@ namespace ros_aruco_opencv {
                 detection_pub->on_activate();
                 debug_pub->on_activate();
 
-                on_set_parameter_callback_handle = add_on_set_parameters_callback([this](const std::vector<rclcpp::Parameter>& parameters) {
-                    return callbackOnSetParameters(parameters);
-                });
-                post_set_parameter_callback_handle = add_post_set_parameters_callback([this](const std::vector<rclcpp::Parameter>& parameters) {
-                    callbackPostSetParameters(parameters);
+                param_listener.setUserCallback([this](auto new_params) {
+                    params = std::move(new_params);
+
+                    updateDetectorParams();
+                    updateArucoParams();
+
+                    detector->setDetectorParameters(detector_params);
+                    detector->setArucoParameters(aruco_parameters);
                 });
 
                 logger.info("Waiting for first camera info...");
@@ -153,9 +152,9 @@ namespace ros_aruco_opencv {
                 );
 
                 rmw_qos_profile_t image_sub_qos = rmw_qos_profile_default;
-                image_sub_qos.reliability = static_cast<rmw_qos_reliability_policy_t>(params.qos_rel);
-                image_sub_qos.durability = static_cast<rmw_qos_durability_policy_t>(params.qos_dur);
-                image_sub_qos.depth = params.qos_depth;
+                image_sub_qos.reliability = static_cast<rmw_qos_reliability_policy_t>(params.image_sub_qos.reliability);
+                image_sub_qos.durability = static_cast<rmw_qos_durability_policy_t>(params.image_sub_qos.durability);
+                image_sub_qos.depth = params.image_sub_qos.depth;
 
                 const auto qos = rclcpp::QoS(rclcpp::QoSInitialization::from_rmw(image_sub_qos), image_sub_qos);
 
@@ -181,8 +180,6 @@ namespace ros_aruco_opencv {
             CallbackReturn on_deactivate(const rclcpp_lifecycle::State& /*state*/) override {
                 logger.info("Deactivating");
 
-                on_set_parameter_callback_handle.reset();
-                post_set_parameter_callback_handle.reset();
                 cam_info_sub.reset();
                 img_sub.reset();
                 compressed_img_sub.reset();
@@ -211,8 +208,6 @@ namespace ros_aruco_opencv {
             CallbackReturn on_shutdown(const rclcpp_lifecycle::State& /*state*/) override {
                 logger.info("Shutting down");
 
-                on_set_parameter_callback_handle.reset();
-                post_set_parameter_callback_handle.reset();
                 cam_info_sub.reset();
                 img_sub.reset();
                 compressed_img_sub.reset();
@@ -229,13 +224,14 @@ namespace ros_aruco_opencv {
             }
 
         protected:
-            void declareParameters() {
-                declare_all_parameters(*this);
-            }
-
             void retrieveParameters() {
-                params = retrieve_core_parameters(*this);
-                detector_params = retrieve_detector_parameters(*this);
+                params = param_listener.get_params();
+
+                updateDetectorParams();
+                updateArucoParams();
+
+                logger.info("Camera Base Topic: {}", params.cam_base_topic);
+                logger.info("Marker Dictionary name: {}", params.marker_dict);
 
                 logger.info("Assume images are rectified: {}", params.image_is_rectified ? "YES" : "NO");
                 if (params.output_frame.empty()) {
@@ -246,30 +242,80 @@ namespace ros_aruco_opencv {
                     transform_poses = true;
                 }
                 logger.info("TF publishing is {}", params.publish_tf ? "enabled" : "disabled");
-                logger.info("Marker size: {} meters", detector_params.marker_size);
-                logger.info("Pose selector strategy: {}", magic_enum::enum_name(detector_params.pose_selector.strategy));
+                logger.info("Marker size: {} meters", params.marker_size);
+                logger.info("Pose selector strategy: {}", params.pose_selector.strategy);
                 logger.info("Aruco Parameters:");
 
-                retrieve_aruco_parameters(*this, aruco_parameters, true);
+                logger.info(" * adaptiveThreshWinSizeMin: {}", aruco_parameters->adaptiveThreshWinSizeMin);
+                logger.info(" * adaptiveThreshWinSizeMax: {}", aruco_parameters->adaptiveThreshWinSizeMax);
+                logger.info(" * adaptiveThreshWinSizeStep: {}", aruco_parameters->adaptiveThreshWinSizeStep);
+                logger.info(" * adaptiveThreshConstant: {}", aruco_parameters->adaptiveThreshConstant);
+                logger.info(" * minMarkerPerimeterRate: {}", aruco_parameters->minMarkerPerimeterRate);
+                logger.info(" * maxMarkerPerimeterRate: {}", aruco_parameters->maxMarkerPerimeterRate);
+                logger.info(" * polygonalApproxAccuracyRate: {}", aruco_parameters->polygonalApproxAccuracyRate);
+                logger.info(" * minCornerDistanceRate: {}", aruco_parameters->minCornerDistanceRate);
+                logger.info(" * minDistanceToBorder: {}", aruco_parameters->minDistanceToBorder);
+                logger.info(" * minMarkerDistanceRate: {}", aruco_parameters->minMarkerDistanceRate);
+                logger.info(" * markerBorderBits: {}", aruco_parameters->markerBorderBits);
+                logger.info(" * perspectiveRemovePixelPerCell: {}", aruco_parameters->perspectiveRemovePixelPerCell);
+                logger.info(" * perspectiveRemoveIgnoredMarginPerCell: {}", aruco_parameters->perspectiveRemoveIgnoredMarginPerCell);
+                logger.info(" * maxErroneousBitsInBorderRate: {}", aruco_parameters->maxErroneousBitsInBorderRate);
+                logger.info(" * minOtsuStdDev: {}", aruco_parameters->minOtsuStdDev);
+                logger.info(" * errorCorrectionRate: {}", aruco_parameters->errorCorrectionRate);
+                static std::unordered_map<int, std::string_view> crmethod = {{0, "NONE"}, {1, "SUBPIX"}, {2, "CONTOUR"}};
+                logger.info(" * cornerRefinementMethod: {} ({})", aruco_parameters->cornerRefinementMethod, crmethod[aruco_parameters->cornerRefinementMethod]);
+                logger.info(" * cornerRefinementWinSize: {}", aruco_parameters->cornerRefinementWinSize);
+                logger.info(" * cornerRefinementMaxIterations: {}", aruco_parameters->cornerRefinementMaxIterations);
+                logger.info(" * cornerRefinementMinAccuracy: {}", aruco_parameters->cornerRefinementMinAccuracy);
+                logger.info(" * detectInvertedMarker: {}", aruco_parameters->detectInvertedMarker ? "TRUE" : "FALSE");
+
+                #if CV_VERSION_MAJOR > 4 || CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 6
+                logger.info(" * useAruco3Detection: {}", aruco_parameters->useAruco3Detection ? "TRUE" : "FALSE");
+                logger.info(" * minSideLengthCanonicalImg: {}", aruco_parameters->minSideLengthCanonicalImg);
+                logger.info(" * minMarkerLengthRatioOriginalImg: {}", aruco_parameters->minMarkerLengthRatioOriginalImg);
+                #endif
             }
 
-            rcl_interfaces::msg::SetParametersResult callbackOnSetParameters(const std::vector<rclcpp::Parameter>& parameters) const {
-                auto result = validate_core_parameters(parameters);
-                if (!result.successful) {
-                    logger.error("Error while validating parameters: {}", result.reason);
-                }
-                result = validate_detector_parameters(parameters);
-                if (!result.successful) {
-                    logger.error("Error while validating parameters: {}", result.reason);
-                }
-                return result;
+            void updateDetectorParams() {
+                detector_params.marker_size = params.marker_size;
+                detector_params.pose_selector.debug = params.pose_selector.debug;
+                detector_params.pose_selector.strategy = parse_selector_strategy(params.pose_selector.strategy);
             }
 
-            void callbackPostSetParameters(const std::vector<rclcpp::Parameter>& parameters) {
-                update_dynamic_parameters(*this, parameters, detector_params, aruco_parameters);
+            void updateArucoParams() {
+                aruco_parameters->adaptiveThreshWinSizeMin = params.aruco.adaptiveThreshWinSizeMin;
+                aruco_parameters->adaptiveThreshWinSizeMax = params.aruco.adaptiveThreshWinSizeMax;
+                aruco_parameters->adaptiveThreshWinSizeStep = params.aruco.adaptiveThreshWinSizeStep;
+                aruco_parameters->adaptiveThreshConstant = params.aruco.adaptiveThreshConstant;
+                aruco_parameters->minMarkerPerimeterRate = params.aruco.minMarkerPerimeterRate;
+                aruco_parameters->maxMarkerPerimeterRate = params.aruco.maxMarkerPerimeterRate;
+                aruco_parameters->polygonalApproxAccuracyRate = params.aruco.polygonalApproxAccuracyRate;
+                aruco_parameters->minCornerDistanceRate = params.aruco.minCornerDistanceRate;
+                aruco_parameters->minDistanceToBorder = params.aruco.minDistanceToBorder;
+                aruco_parameters->minMarkerDistanceRate = params.aruco.minMarkerDistanceRate;
+                aruco_parameters->markerBorderBits = params.aruco.markerBorderBits;
+                aruco_parameters->perspectiveRemovePixelPerCell = params.aruco.perspectiveRemovePixelPerCell;
+                aruco_parameters->perspectiveRemoveIgnoredMarginPerCell = params.aruco.perspectiveRemoveIgnoredMarginPerCell;
+                aruco_parameters->maxErroneousBitsInBorderRate = params.aruco.maxErroneousBitsInBorderRate;
+                aruco_parameters->minOtsuStdDev = params.aruco.minOtsuStdDev;
+                aruco_parameters->errorCorrectionRate = params.aruco.errorCorrectionRate;
 
-                detector->setDetectorParameters(detector_params);
-                detector->setArucoParameters(aruco_parameters);
+                #if CV_VERSION_MAJOR > 4 || CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7
+                aruco_parameters->cornerRefinementMethod = static_cast<cv::aruco::CornerRefineMethod>(params.aruco.cornerRefinementMethod);
+                #else
+                aruco_parameters->cornerRefinementMethod = params.aruco.cornerRefinementMethod;
+                #endif
+
+                aruco_parameters->cornerRefinementWinSize = params.aruco.cornerRefinementWinSize;
+                aruco_parameters->cornerRefinementMaxIterations = params.aruco.cornerRefinementMaxIterations;
+                aruco_parameters->cornerRefinementMinAccuracy = params.aruco.cornerRefinementMinAccuracy;
+                aruco_parameters->detectInvertedMarker = params.aruco.detectInvertedMarker;
+
+                #if CV_VERSION_MAJOR > 4 || CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 6
+                aruco_parameters->useAruco3Detection = params.aruco.useAruco3Detection;
+                aruco_parameters->minSideLengthCanonicalImg = params.aruco.minSideLengthCanonicalImg;
+                aruco_parameters->minMarkerLengthRatioOriginalImg = params.aruco.minMarkerLengthRatioOriginalImg;
+                #endif
             }
 
             void loadBoards() {

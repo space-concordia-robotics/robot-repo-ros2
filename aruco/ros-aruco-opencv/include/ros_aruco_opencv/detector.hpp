@@ -29,11 +29,31 @@
 #include <ros2_fmt_logger/logger.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 
-#include "ros_aruco_opencv/parameters.hpp"
 #include "ros_aruco_opencv_msgs/msg/aruco_marker.hpp"
 #include "ros_aruco_opencv_msgs/msg/board_pose.hpp"
 
 namespace ros_aruco_opencv {
+    /// @brief Strategy for selecting the best pose among multiple candidates
+    enum class PoseSelectorStrategy : std::uint8_t {
+        /// Select pose with the lowest reprojection error
+        REPROJECTION_ERROR,
+        /// Select pose with the plane normal most parallel to camera view direction
+        PLANE_NORMAL_PARALLEL,
+    };
+
+    /// @brief Configuration for pose selection
+    struct PoseSelectorConfig {
+        /// Strategy to use for pose selection
+        PoseSelectorStrategy strategy = PoseSelectorStrategy::REPROJECTION_ERROR;
+        /// Enable debug output
+        bool debug = false;
+    };
+
+    struct DetectorParams {
+        double marker_size;
+        PoseSelectorConfig pose_selector;
+    };
+
     class ArucoDetector {
     public:
         ArucoDetector() = delete;

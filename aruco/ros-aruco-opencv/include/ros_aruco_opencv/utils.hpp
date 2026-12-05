@@ -25,7 +25,7 @@
 #include <opencv2/aruco.hpp>
 #include <geometry_msgs/msg/pose.hpp>
 
-#include "ros_aruco_opencv/parameters.hpp"
+#include "ros_aruco_opencv/detector.hpp"
 
 namespace ros_aruco_opencv {
     geometry_msgs::msg::Pose convert_to_pose(const cv::Vec3d& rotation, const cv::Vec3d& translation);

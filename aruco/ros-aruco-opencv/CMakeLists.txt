@@ -32,13 +32,16 @@ list(APPEND DEPENDENCY_TARGETS ${YAML_CPP_LIBRARIES})
 list(APPEND DEPENDENCY_TARGETS opencv_aruco)
 list(APPEND DEPENDENCY_TARGETS magic_enum::magic_enum)
 
+find_package(generate_parameter_library REQUIRED)
+
 ## COMPILE
+
+generate_parameter_library(aruco_tracker_parameters src/aruco_tracker_parameters.yaml)
 
 scrb_add_library(${PROJECT_NAME} NO_SANITIZERS SHARED
         src/aruco_tracker.cpp
         src/detector.cpp
         src/board_loader.cpp
-        src/parameters.cpp
         src/utils.cpp
 )
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
@@ -48,7 +51,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(${PROJECT_NAME} PUBLIC ${DEPENDENCY_TARGETS})
+target_link_libraries(${PROJECT_NAME} PUBLIC ${DEPENDENCY_TARGETS} aruco_tracker_parameters)
 
 scrb_target_precompile_headers(${PROJECT_NAME} PRIVATE
         <rclcpp/rclcpp.hpp>

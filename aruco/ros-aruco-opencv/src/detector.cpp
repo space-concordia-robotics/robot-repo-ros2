@@ -22,7 +22,6 @@
 
 #include <opencv2/calib3d.hpp>
 
-#include "ros_aruco_opencv/parameters.hpp"
 #include "ros_aruco_opencv/utils.hpp"
 
 namespace ros_aruco_opencv {
