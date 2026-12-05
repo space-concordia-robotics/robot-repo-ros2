@@ -16,3 +16,20 @@ function(CPMAddMagicEnum)
             GIT_PROGRESS TRUE
     )
 endfunction()
+
+function(CPMAddLibassert)
+    CPMAddFmt()
+    CPMAddMagicEnum()
+
+    set(LIBASSERT_USE_MAGIC_ENUM ON)
+    set(LIBASSERT_USE_EXTERNAL_MAGIC_ENUM ON)
+    set(CMAKE_SKIP_INSTALL_RULES ON)
+
+    CPMAddPackage(
+            NAME libassert
+            GIT_REPOSITORY "https://github.com/jeremy-rifkin/libassert.git"
+            VERSION "2.2.1"
+            GIT_PROGRESS TRUE
+    )
+    target_compile_definitions(libassert-lib PUBLIC LIBASSERT_USE_FMT)
+endfunction()
