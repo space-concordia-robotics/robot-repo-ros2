@@ -4,7 +4,7 @@ build:
     - "ninja"
     - "clang"
     - "ccache"
-    - "rel-with-deb-info"
+    - "debug"
   symlink-install: true
   packages-ignore:
     - rclcpp_async_example
