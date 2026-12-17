@@ -2,6 +2,7 @@
 
 #include <Eigen/Geometry>
 #include <image_transport/camera_common.hpp>
+#include <libassert/assert.hpp>
 #include <opencv2/calib3d.hpp>
 #include <opencv2/core/eigen.hpp>
 
@@ -241,6 +242,8 @@ void ArucoVideoOverlay::onDetections(const ArucoDetections::UniquePtr& msg) {
         cv::projectPoints(tag_corners, rotation_vector, translation_vector, camera_k, cv::noArray(), reprojected_points);
 
         // always exactly 4 points
+        ASSERT(reprojected_points.size() == 4);
+
         for (int i = 0; i < 4; i++) {
             translated_marker.corners.at(i) = reprojected_points.at(i);
         }

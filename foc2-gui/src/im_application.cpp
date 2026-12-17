@@ -7,10 +7,11 @@
 #include <implot.h>
 #include <implot3d.h>
 #include <utility>
-#include <backends/imgui_impl_opengl3.h>
-#include <backends/imgui_impl_sdl3.h>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
+#include <backends/imgui_impl_opengl3.h>
+#include <backends/imgui_impl_sdl3.h>
+#include <libassert/assert.hpp>
 #include <tf2_ros/buffer.hpp>
 #include <tf2_ros/transform_listener.hpp>
 
@@ -67,28 +68,23 @@ void ImApplication::onFrame() {}
 
 int ImApplication::init() {
     // Setup window
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
-        logger.error("Error: SDL_Init(): {}", SDL_GetError());
-        return -1;
-    }
+    constexpr SDL_InitFlags sdl_init_flags = SDL_INIT_VIDEO | SDL_INIT_GAMEPAD;
+    ASSERT(!SDL_Init(sdl_init_flags), SDL_GetError());
 
     // Create window with graphics context
-    window = SDL_CreateWindow(title.c_str(), 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED);
-    if (!window) {
-        logger.error("Error: SDL_CreateWindow(): {}", SDL_GetError());
-        return -1;
-    }
+    constexpr SDL_WindowFlags sdl_window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED;
+    window = ASSERT_VAL(SDL_CreateWindow(title.c_str(), 1280, 720, sdl_window_flags) != nullptr, "Failed to create window", SDL_GetError());
 
-    gl_context = SDL_GL_CreateContext(window);
-    SDL_GL_MakeCurrent(window, gl_context);
-    SDL_GL_SetSwapInterval(1); // Enable vsync
+    gl_context = ASSERT_VAL(SDL_GL_CreateContext(window) != nullptr, "Failed to create OpenGL context for window", SDL_GetError());
+    ASSERT(SDL_GL_MakeCurrent(window, gl_context), "Failed to set OpenGL context", SDL_GetError());
+    ASSERT(SDL_GL_SetSwapInterval(1), "Failed to enable vsync", SDL_GetError()); // Enable vsync
 
-    SDL_ShowWindow(window);
+    ASSERT(SDL_ShowWindow(window), "Failed to show the main window", SDL_GetError());
 
     onWindow();
 
     // Setup Dear ImGui context
-    IMGUI_CHECKVERSION();
+    ASSERT(IMGUI_CHECKVERSION(), "Failed imgui version check");
     ImGui::CreateContext();
     ImPlot::CreateContext();
     ImPlot3D::CreateContext();
@@ -110,8 +106,8 @@ int ImApplication::init() {
     // ImGui::StyleColorsLight();
 
     // Setup Platform/Renderer backends
-    ImGui_ImplSDL3_InitForOpenGL(window, gl_context);
-    ImGui_ImplOpenGL3_Init(nullptr);
+    ASSERT(ImGui_ImplSDL3_InitForOpenGL(window, gl_context), "Failed to initialize SDL3 for imgui");
+    ASSERT(ImGui_ImplOpenGL3_Init(nullptr), "Failed to initialize OpenGL for imgui");
 
     // Setup Font
     io.Fonts->Clear();
@@ -163,16 +159,16 @@ void ImApplication::render() const {
 
     if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
         // backup current window & context to restore them later
-        const auto previous_window = SDL_GL_GetCurrentWindow();
-        const auto previous_context = SDL_GL_GetCurrentContext();
+        const auto previous_window = ASSERT_VAL(SDL_GL_GetCurrentWindow() != nullptr, "Failed to get current window", SDL_GetError());
+        const auto previous_context = ASSERT_VAL(SDL_GL_GetCurrentContext() != nullptr, "Failed to get current OpenGL context", SDL_GetError());
 
         ImGui::UpdatePlatformWindows();
         ImGui::RenderPlatformWindowsDefault();
 
-        SDL_GL_MakeCurrent(previous_window, previous_context);
+        ASSERT(SDL_GL_MakeCurrent(previous_window, previous_context), "Failed to restore OpenGL context", SDL_GetError());
     }
 
-    SDL_GL_SwapWindow(window);
+    ASSERT(SDL_GL_SwapWindow(window), "Failed to swap window", SDL_GetError());
 }
 
 void ImApplication::quit() const {
@@ -183,7 +179,7 @@ void ImApplication::quit() const {
     ImPlot::DestroyContext();
     ImGui::DestroyContext();
 
-    SDL_GL_DestroyContext(gl_context);
+    ASSERT(SDL_GL_DestroyContext(gl_context), "Failed to destroy OpenGL context", SDL_GetError());
     SDL_DestroyWindow(window);
     SDL_Quit();
 }
