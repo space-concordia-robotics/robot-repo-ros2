@@ -35,5 +35,5 @@ body:
       options:
         - label: I have added the necessary issue fields and labels to the issue (on the right)
           required: true
-    validation:
+    validations:
       required: true
