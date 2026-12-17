@@ -1,0 +1,17 @@
+diff --git a/platform/default/src/mln/storage/offline_database.cpp b/platform/default/src/mln/storage/offline_database.cpp
+index 4607a475..ef43a378 100644
+--- a/platform/default/src/mln/storage/offline_database.cpp
++++ b/platform/default/src/mln/storage/offline_database.cpp
+@@ -56,6 +56,12 @@ void OfflineDatabase::initialize() {
+         mapbox::sqlite::Database::open(path, mapbox::sqlite::ReadWriteCreate));
+     db->setBusyTimeout(Milliseconds::max());
+     db->exec("PRAGMA foreign_keys = ON");
++    /* set cache size to 64 MiB. consider larger values? */
++    db->exec("PRAGMA cache_size = -65536;");
++    /* mmap up to 512 MiB */
++    db->exec("PRAGMA mmap_size = 536870912;");
++    /* use NORMAL mode instead of FULL mode. not durable across power loss. */
++    db->exec("PRAGMA synchronous = NORMAL;");
+
+     const auto userVersion = getPragma<int64_t>("PRAGMA user_version");
+     switch (userVersion) {

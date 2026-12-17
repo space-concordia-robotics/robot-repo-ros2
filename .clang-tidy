@@ -63,6 +63,9 @@ CheckOptions:
   cppcoreguidelines-pro-type-member-init.UseAssignment: true
   cppcoreguidelines-pro-bounds-avoid-unchecked-container-access.FixMode: at
 
+  misc-const-correctness.AllowedTypes: >-
+    ::std::scoped_lock
+
   readability-function-cognitive-complexity.Threshold: 32
   readability-function-cognitive-complexity.DescribeBasicIncrements: true
   readability-function-cognitive-complexity.IgnoreMacros: true
