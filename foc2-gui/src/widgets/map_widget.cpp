@@ -454,7 +454,11 @@ void MapWidget::handleScroll(const Eigen::Vector2d& mouse_pos) const {
     if (delta < 0 && scale != 0)
         scale = 1.0 / scale;
 
-    map->scaleBy(scale, tf2::convert<mln::ScreenCoordinate>(mouse_pos));
+    using namespace std::chrono_literals;
+
+    const auto animation_options = mln::AnimationOptions(150ms);
+
+    map->scaleBy(scale, tf2::convert<mln::ScreenCoordinate>(mouse_pos), animation_options);
 }
 
 void MapWidget::handleMouseMove() const {
