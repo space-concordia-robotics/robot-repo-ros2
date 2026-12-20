@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <fstream>
 #include <stb_image.h>
+#include <libassert/assert.hpp>
 #include <mln/style/layers/location_indicator_layer.hpp>
 
 #include "foc2-gui/util/resources.hpp"
@@ -87,12 +88,12 @@ NavsatFixLayerManager::NavsatFixLayerManager(ImApplication& application, MapWidg
     );
 }
 
-NavsatFixLayerManager::~NavsatFixLayerManager() = default;
+NavsatFixLayerManager::~NavsatFixLayerManager() {
+    ASSERT(puck_layer == nullptr, "Destructor was called, but puck layer was not reset");
+}
 
 void NavsatFixLayerManager::install(mln::style::Style& style) {
     std::scoped_lock lock(mutex);
-
-    logger.info("test");
 
     auto puck_layer = std::make_unique<mln::style::LocationIndicatorLayer>(NAVSAT_LAYER_ID);
 
@@ -132,9 +133,9 @@ void NavsatFixLayerManager::install(mln::style::Style& style) {
 }
 
 void NavsatFixLayerManager::uninstall(mln::style::Style& style) {
-    const auto removed_layer = style.removeLayer(NAVSAT_LAYER_ID);
+    const auto removed_layer = ASSERT_VAL(style.removeLayer(NAVSAT_LAYER_ID), "Could not find layer to remove");
 
-    assert(removed_layer.get() == this->puck_layer);
+    ASSERT(removed_layer.get() == this->puck_layer, "Removed layer was not stored layer");
 
     this->puck_layer = nullptr;
 }
@@ -142,7 +143,7 @@ void NavsatFixLayerManager::uninstall(mln::style::Style& style) {
 void NavsatFixLayerManager::update() {
     std::scoped_lock lock(mutex);
 
-    assert(puck_layer != nullptr);
+    ASSERT(puck_layer != nullptr, "Puck layer was not initialized");
 
     if (!has_update)
         return;

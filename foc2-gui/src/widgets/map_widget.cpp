@@ -3,6 +3,7 @@
 #include <fstream>
 #include <imgui.h>
 #include <SDL3/SDL_video.h>
+#include <libassert/assert.hpp>
 #include <magic_enum/magic_enum.hpp>
 #include <mln/gfx/backend_scope.hpp>
 #include <mln/gl/renderable_resource.hpp>
@@ -89,8 +90,7 @@ void MapWidget::onInit() {
     to_ll_array_client = application.create_client<ToLLArray>("/toLLArray");
 
     const auto api_key = get_maptiler_api_key();
-    if (!api_key.has_value())
-        throw std::runtime_error("Could not find api key for maptiler");
+    ASSERT(api_key.has_value(), "Not api key provided for maptiler using MAPTILER_API_KEY env variable");
 
     const auto map_tiler_configuration = mln::TileServerOptions::MapTilerConfiguration();
     auto resource_options = mln::ResourceOptions::Default();
@@ -113,7 +113,10 @@ void MapWidget::onInit() {
 
     const auto client_options = mln::ClientOptions();
 
-    backend = std::make_unique<SDL3OpenGLRendererBackend>(SDL_GL_GetCurrentWindow(), SDL_GL_GetCurrentContext());
+    backend = std::make_unique<SDL3OpenGLRendererBackend>(
+        ASSERT_VAL(SDL_GL_GetCurrentWindow(), "Could not get current OpenGL window", SDL_GetError()),
+        ASSERT_VAL(SDL_GL_GetCurrentContext(), "Could not get current OpenGL context", SDL_GetError())
+    );
 
     backend->resize(size);
 

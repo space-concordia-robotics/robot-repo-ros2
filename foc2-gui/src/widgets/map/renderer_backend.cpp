@@ -1,7 +1,9 @@
 #include "foc2-gui/widgets/map/renderer_backend.hpp"
 
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_opengl.h>
 #include <SDL3/SDL_opengles2.h>
+#include <libassert/assert.hpp>
 #include <mln/gfx/context.hpp>
 #include <mln/gl/renderable_resource.hpp>
 
@@ -33,17 +35,12 @@ SDL3OpenGLRendererBackend::SDL3OpenGLRendererBackend(SDL_Window* window, SDL_GLC
       previous_window(window),
       previous_context(opengl_context) {
 
-    assert(previous_context != nullptr);
-    assert(previous_window != nullptr);
+    ASSERT(previous_context != nullptr, "Previous context was not initialized");
+    ASSERT(previous_window != nullptr, "Previous window was not initialized");
 
-    if (!SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1))
-        throw std::runtime_error(SDL_GetError());
+    ASSERT_VAL(SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1), "Could not set OpenGL context sharing", SDL_GetError());
 
-    this->opengl_context = SDL_GL_CreateContext(window);
-
-    if (this->opengl_context == nullptr) {
-        throw std::runtime_error(SDL_GetError());
-    }
+    this->opengl_context = ASSERT_VAL(SDL_GL_CreateContext(window), "Failed to create OpenGL context for window", SDL_GetError());
 
     if (!SDL_GL_MakeCurrent(previous_window, previous_context)) {
         SDL_GL_DestroyContext(this->opengl_context);
@@ -57,7 +54,7 @@ SDL3OpenGLRendererBackend::~SDL3OpenGLRendererBackend() {
     previous_window = SDL_GL_GetCurrentWindow();
     previous_context = SDL_GL_GetCurrentContext();
 
-    SDL_GL_MakeCurrent(window, opengl_context);
+    ASSERT(SDL_GL_MakeCurrent(window, opengl_context), "Failed to set OpenGL context", SDL_GetError());
 
     context->performCleanup();
     context->reduceMemoryUsage();
@@ -71,7 +68,7 @@ SDL3OpenGLRendererBackend::~SDL3OpenGLRendererBackend() {
     if (depth_stencil != 0)
         glDeleteRenderbuffers(1, &depth_stencil);
 
-    SDL_GL_MakeCurrent(previous_window, previous_context);
+    ASSERT(SDL_GL_MakeCurrent(previous_window, previous_context), "Failed to restore OpenGL context", SDL_GetError());
 
     if (opengl_context != nullptr)
         SDL_GL_DestroyContext(opengl_context);
@@ -114,8 +111,7 @@ void SDL3OpenGLRendererBackend::resize(const mln::Size size) {
     glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D, color_texture, 0);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth_stencil);
 
-    [[maybe_unused]] const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-    assert(status == GL_FRAMEBUFFER_COMPLETE);
+    ASSERT(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
 
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
 
@@ -143,14 +139,12 @@ mln::gl::ProcAddress SDL3OpenGLRendererBackend::getExtensionFunctionPointer(cons
 }
 
 void SDL3OpenGLRendererBackend::swapContext() {
-    previous_window = SDL_GL_GetCurrentWindow();
-    previous_context = SDL_GL_GetCurrentContext();
+    previous_window = ASSERT_VAL(SDL_GL_GetCurrentWindow(), "Failed to save OpenGL window", SDL_GetError());
+    previous_context = ASSERT_VAL(SDL_GL_GetCurrentContext(), "Failed to save OpenGL context", SDL_GetError());
 
-    if (!SDL_GL_MakeCurrent(window, opengl_context))
-        throw std::runtime_error(SDL_GetError());
+    ASSERT(SDL_GL_MakeCurrent(window, opengl_context), "Failed to update current OpenGL context", SDL_GetError());
 }
 
 void SDL3OpenGLRendererBackend::restoreContext() const {
-    if (!SDL_GL_MakeCurrent(previous_window, previous_context))
-        throw std::runtime_error(SDL_GetError());
+    ASSERT(SDL_GL_MakeCurrent(previous_window, previous_context), "Failed to restore previous OpenGL context", SDL_GetError());
 }

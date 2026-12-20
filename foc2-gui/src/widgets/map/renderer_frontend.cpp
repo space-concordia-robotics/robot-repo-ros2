@@ -1,5 +1,6 @@
 #include "foc2-gui/widgets/map/renderer_frontend.hpp"
 
+#include <libassert/assert.hpp>
 #include <mln/gfx/backend_scope.hpp>
 #include <mln/gfx/renderer_backend.hpp>
 #include <mln/renderer/renderer.hpp>
@@ -15,12 +16,14 @@ SDL3OpenGLRendererFrontend::SDL3OpenGLRendererFrontend(std::unique_ptr<mln::Rend
 SDL3OpenGLRendererFrontend::~SDL3OpenGLRendererFrontend() = default;
 
 void SDL3OpenGLRendererFrontend::reset() {
-    assert(renderer);
+    ASSERT(renderer, "Tried to reset, but renderer was not initialized");
+
     renderer.reset();
 }
 
 void SDL3OpenGLRendererFrontend::setObserver(mln::RendererObserver& observer) {
-    assert(renderer);
+    ASSERT(renderer, "Tried to update observer, but renderer was not initialized");
+
     renderer->setObserver(&observer);
 }
 
@@ -36,7 +39,7 @@ const mln::TaggedScheduler& SDL3OpenGLRendererFrontend::getThreadPool() const {
 void SDL3OpenGLRendererFrontend::render() const {
     MLN_TRACE_FUNC();
 
-    assert(renderer);
+    ASSERT(renderer, "Tried to render, but renderer was not initialized");
 
     if (!update_parameters)
         return;
@@ -54,6 +57,7 @@ void SDL3OpenGLRendererFrontend::render() const {
 }
 
 mln::Renderer& SDL3OpenGLRendererFrontend::getRenderer() const {
-    assert(renderer);
+    ASSERT(renderer, "Tried to get renderer, but renderer was not initialized");
+
     return *renderer;
 }

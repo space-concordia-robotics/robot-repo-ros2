@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 #include <vector>
+#include <libassert/assert.hpp>
 #include <mapbox/geojson.hpp>
 #include <mln/style/style.hpp>
 #include <mln/style/expression/coalesce.hpp>
@@ -40,8 +41,8 @@ Nav2PathLayerManager::Nav2PathLayerManager(ImApplication& application, MapWidget
 Nav2PathLayerManager::~Nav2PathLayerManager() {
     // TODO 2026-12-19 (Will Free): make sure that it has been uninstalled?
 
-    assert(path_layer == nullptr);
-    assert(path_source == nullptr);
+    ASSERT(path_layer == nullptr, "Destructor was called, but path layer was not reset");
+    ASSERT(path_source == nullptr, "Destructor was called, but path source was not reset");
 }
 
 void Nav2PathLayerManager::install(mln::style::Style& style) {
@@ -91,11 +92,11 @@ void Nav2PathLayerManager::install(mln::style::Style& style) {
 void Nav2PathLayerManager::uninstall(mln::style::Style& style) {
     std::scoped_lock lock(mutex);
 
-    const auto removed_layer = style.removeLayer(NAV2_PATH_LAYER_ID);
-    const auto removed_source = style.removeSource(NAV2_PATH_SOURCE_ID);
+    const auto removed_layer = ASSERT_VAL(style.removeLayer(NAV2_PATH_LAYER_ID), "Could not find layer to remove");
+    const auto removed_source = ASSERT_VAL(style.removeSource(NAV2_PATH_SOURCE_ID), "Could not find source to remove");
 
-    assert(removed_layer.get() == path_layer);
-    assert(removed_source.get() == path_source);
+    ASSERT(removed_layer.get() == path_layer, "Removed layer was not stored layer");
+    ASSERT(removed_source.get() == path_source, "Removed source was not stored source");
 
     path_layer = nullptr;
     path_source = nullptr;
@@ -104,8 +105,8 @@ void Nav2PathLayerManager::uninstall(mln::style::Style& style) {
 void Nav2PathLayerManager::update() {
     std::scoped_lock lock(mutex);
 
-    assert(path_layer != nullptr);
-    assert(path_source != nullptr);
+    ASSERT(path_layer != nullptr, "Path layer was not initialized");
+    ASSERT(path_source != nullptr, "Path source was not initialized");
 
     if (!has_update)
         return;
@@ -144,8 +145,8 @@ void Nav2PathLayerManager::update() {
 void Nav2PathLayerManager::enable() {
     std::scoped_lock lock(mutex);
 
-    assert(path_layer != nullptr);
-    assert(path_source != nullptr);
+    ASSERT(path_layer != nullptr, "Path layer was not initialized");
+    ASSERT(path_source != nullptr, "Path source was not initialized");
 
     path_layer->setVisibility(mln::style::VisibilityType::Visible);
 }
@@ -153,8 +154,8 @@ void Nav2PathLayerManager::enable() {
 void Nav2PathLayerManager::disable() {
     std::scoped_lock lock(mutex);
 
-    assert(path_layer != nullptr);
-    assert(path_source != nullptr);
+    ASSERT(path_layer != nullptr, "Path layer was not initialized");
+    ASSERT(path_source != nullptr, "Path source was not initialized");
 
     path_layer->setVisibility(mln::style::VisibilityType::None);
 }

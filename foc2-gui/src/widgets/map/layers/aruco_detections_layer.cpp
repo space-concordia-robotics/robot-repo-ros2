@@ -4,6 +4,7 @@
 #include <GeographicLib/Constants.hpp>
 #include <GeographicLib/Geocentric.hpp>
 #include <fmt/format.h>
+#include <libassert/assert.hpp>
 #include <mln/style/expression/coalesce.hpp>
 #include <mln/style/expression/dsl.hpp>
 #include <mln/style/layers/symbol_layer.hpp>
@@ -33,8 +34,8 @@ ArucoMarkerLayerManager::ArucoMarkerLayerManager(ImApplication& application, Map
 ArucoMarkerLayerManager::~ArucoMarkerLayerManager() {
     // TODO 2026-10-29 (Will Free): make sure that it has been uninstalled?
 
-    assert(marker_layer == nullptr);
-    assert(marker_source == nullptr);
+    ASSERT(marker_layer == nullptr, "Destructor was called, but marker layer was not reset");
+    ASSERT(marker_source == nullptr, "Destructor was called, but marker source was not reset");
 }
 
 ArucoMarkerLayerManager::ArucoMarkerLayerManager(ArucoMarkerLayerManager&& other) noexcept // NOLINT(*-exception-escape)
@@ -104,7 +105,7 @@ void ArucoMarkerLayerManager::install(mln::style::Style& style) {
 
         // from some testing, it seems that generateImageMarker() always emits a CV_8UC1 image.
         // if this ever changes, then this code needs updating.
-        assert(marker_image.type() == CV_8UC1);
+        ASSERT(marker_image.type() == CV_8UC1, "Marker has incorrect image type", marker_id, aruco_size);
 
         auto image = mln::PremultipliedImage(mln::Size(aruco_size, aruco_size));
 
@@ -224,11 +225,11 @@ void ArucoMarkerLayerManager::install(mln::style::Style& style) {
 void ArucoMarkerLayerManager::uninstall(mln::style::Style& style) {
     std::scoped_lock lock(mutex);
 
-    const auto removed_layer = style.removeLayer(ARUCO_LAYER_ID);
-    const auto removed_source = style.removeSource(ARUCO_SOURCE_ID);
+    const auto removed_layer = ASSERT_VAL(style.removeLayer(ARUCO_LAYER_ID), "Could not find layer to remove");
+    const auto removed_source = ASSERT_VAL(style.removeSource(ARUCO_SOURCE_ID), "Could not find source to remove");
 
-    assert(removed_layer.get() == marker_layer);
-    assert(removed_source.get() == marker_source);
+    ASSERT(removed_layer.get() == marker_layer, "Removed layer was not stored layer");
+    ASSERT(removed_source.get() == marker_source, "Removed source was not stored source");
 
     marker_layer = nullptr;
     marker_source = nullptr;
@@ -237,8 +238,8 @@ void ArucoMarkerLayerManager::uninstall(mln::style::Style& style) {
 void ArucoMarkerLayerManager::update() {
     std::scoped_lock lock(mutex);
 
-    assert(marker_layer != nullptr);
-    assert(marker_source != nullptr);
+    ASSERT(marker_layer != nullptr, "Marker layer was not initialized");
+    ASSERT(marker_source != nullptr, "Marker layer was not initialized");
 
     if (!has_update)
         return;
@@ -271,8 +272,8 @@ void ArucoMarkerLayerManager::update() {
 void ArucoMarkerLayerManager::enable() {
     std::scoped_lock lock(mutex);
 
-    assert(marker_layer != nullptr);
-    assert(marker_source != nullptr);
+    ASSERT(marker_layer != nullptr, "Marker layer was not initialized");
+    ASSERT(marker_source != nullptr, "Marker layer was not initialized");
 
     marker_layer->setVisibility(mln::style::VisibilityType::Visible);
 }
@@ -280,8 +281,8 @@ void ArucoMarkerLayerManager::enable() {
 void ArucoMarkerLayerManager::disable() {
     std::scoped_lock lock(mutex);
 
-    assert(marker_layer != nullptr);
-    assert(marker_source != nullptr);
+    ASSERT(marker_layer != nullptr, "Marker layer was not initialized");
+    ASSERT(marker_source != nullptr, "Marker layer was not initialized");
 
     marker_layer->setVisibility(mln::style::VisibilityType::None);
 }
@@ -326,7 +327,7 @@ void ArucoMarkerLayerManager::onArucoDetections(const ArucoDetections::ConstShar
 
             for (const auto& pair : results) {
                 const auto index = pair.second;
-                assert(detected_markers.size() < index);
+                ASSERT(detected_markers.size() < index, "Index exceeded detected markers");
 
                 // ReSharper disable once CppUseStructuredBinding
                 auto& detected_marker = detected_markers.at(index);
