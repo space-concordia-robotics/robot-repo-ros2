@@ -480,12 +480,16 @@ void MapWidget::handleMouseMove() const {
 }
 
 void MapWidget::handleMouseClick(const bool in_bounds, const Eigen::Vector2d& mouse_pos) {
-    if (ImGui::IsMouseReleased(ImGuiMouseButton_Right)) {
+    const auto stop_gesture = [this] {
         rotating = false;
         pitching = false;
         tracking = false;
 
         map->setGestureInProgress(false);
+    };
+
+    if (ImGui::IsMouseReleased(ImGuiMouseButton_Right)) {
+        stop_gesture();
 
         if (!in_bounds)
             return;
@@ -510,10 +514,7 @@ void MapWidget::handleMouseClick(const bool in_bounds, const Eigen::Vector2d& mo
     }
 
     if (ImGui::IsMouseReleased(ImGuiMouseButton_Right) || ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
-        rotating = false;
-        pitching = false;
-        tracking = false;
-        map->setGestureInProgress(false);
+        stop_gesture();
         return;
     }
 
@@ -542,8 +543,5 @@ void MapWidget::handleMouseClick(const bool in_bounds, const Eigen::Vector2d& mo
     if (ImGui::IsAnyMouseDown())
         return;
 
-    rotating = false;
-    pitching = false;
-    tracking = false;
-    map->setGestureInProgress(false);
+    stop_gesture();
 }
