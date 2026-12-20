@@ -153,6 +153,7 @@ scrb_add_executable(${PROJECT_NAME}
         # maplibre layers
         src/widgets/map/layers/aruco_detections_layer.cpp
         src/widgets/map/layers/navsat_fix_layer.cpp
+        src/widgets/map/layers/nav2_path_layer.cpp
 )
 
 target_link_libraries(${PROJECT_NAME} PUBLIC ${DEPENDENCY_TARGETS})

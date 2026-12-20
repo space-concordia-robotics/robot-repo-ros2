@@ -23,6 +23,7 @@
 #include "foc2-gui/widgets/map/renderer_frontend.hpp"
 #include "foc2-gui/widgets/map/layers/aruco_detections_layer.hpp"
 #include "foc2-gui/widgets/map/layers/layer_manager.hpp"
+#include "foc2-gui/widgets/map/layers/nav2_path_layer.hpp"
 #include "foc2-gui/widgets/map/layers/navsat_fix_layer.hpp"
 
 namespace {
@@ -422,6 +423,7 @@ void MapWidget::configureStyle() {
     auto& style = map->getStyle();
 
     this->layer_managers.push_back(std::make_unique<ArucoMarkerLayerManager>(application, *this));
+    this->layer_managers.push_back(std::make_unique<Nav2PathLayerManager>(application, *this));
 
     // TODO 2026-11-30 (Will Free): this does not work.
     //  I do not know WHY it does not work.
