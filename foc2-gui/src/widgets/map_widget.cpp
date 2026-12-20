@@ -67,6 +67,9 @@ namespace {
     }
 }
 
+using robot_localization::srv::ToLL;
+using robot_localization::srv::ToLLArray;
+
 MapWidget::MapWidget(ImApplication& application)
     : UiWidget(application) {}
 
@@ -81,7 +84,8 @@ MapWidget::~MapWidget() {
 static constexpr auto MAXIMUM_CACHE_SIZE = 2uL * 1024 * 1024 * 1024;
 
 void MapWidget::onInit() {
-    to_ll_client = application.create_client<robot_localization::srv::ToLL>("/toLL");
+    to_ll_client = application.create_client<ToLL>("/toLL");
+    to_ll_array_client = application.create_client<ToLLArray>("/toLLArray");
 
     const auto api_key = get_maptiler_api_key();
     if (!api_key.has_value())
@@ -198,19 +202,18 @@ void MapWidget::toLatLong(const geometry_msgs::msg::PoseStamped& pose, std::func
     geometry_msgs::msg::PoseStamped map_pose;
 
     try {
-        // Transform at the detection timestamp.
         map_pose = application.tfBuffer().transform(
             pose,
             // TODO 2026-10-29 (Will Free): don't hardcode target frame
             "map",
-            tf2::durationFromSec(0.1)
+            tf2::durationFromSec(0.0)
         );
     } catch ([[maybe_unused]] const tf2::TransformException& e) {
         // TODO 2026-10-28 (Will Free): handle
         return;
     }
 
-    const auto request = std::make_shared<robot_localization::srv::ToLL::Request>();
+    const auto request = std::make_shared<ToLL::Request>();
     request->map_point = map_pose.pose.position;
 
     // TODO 2026-10-29 (Will Free): handle case where client is not ready
@@ -220,10 +223,54 @@ void MapWidget::toLatLong(const geometry_msgs::msg::PoseStamped& pose, std::func
     to_ll_client->async_send_request(
         request,
         // ReSharper disable once CppPassValueParameterByConstReference
-        [callback](rclcpp::Client<robot_localization::srv::ToLL>::SharedFuture future) { // NOLINT(*-unnecessary-value-param)
+        [callback](rclcpp::Client<ToLL>::SharedFuture future) { // NOLINT(*-unnecessary-value-param)
             // TODO 2026-10-28 (Will Free): handle exception
 
             callback(future.get()->ll_point);
+        }
+    );
+}
+
+void MapWidget::toLatLong(
+    const std::vector<geometry_msgs::msg::PoseStamped>& poses,
+    // NOLINTNEXTLINE(*-unnecessary-value-param): callback is intentionally copied, otherwise it can go out of scope.
+    std::function<void(const std::vector<geographic_msgs::msg::GeoPoint>&)> callback
+) const {
+    // TODO 2026-10-29 (Will Free): consider using something like icey
+
+    auto map_poses = std::vector<geometry_msgs::msg::Point>();
+    map_poses.reserve(poses.size());
+
+    try {
+        for (auto& pose : poses) {
+            const auto map_pose = application.tfBuffer().transform(
+                pose,
+                // TODO 2026-10-29 (Will Free): don't hardcode target frame
+                "map",
+                tf2::durationFromSec(0.0)
+            );
+
+            map_poses.emplace_back(map_pose.pose.position);
+        }
+    } catch ([[maybe_unused]] const tf2::TransformException& e) {
+        // TODO 2026-10-28 (Will Free): handle
+        return;
+    }
+
+    const auto request = std::make_shared<ToLLArray::Request>();
+    request->map_points = map_poses;
+
+    // TODO 2026-10-29 (Will Free): handle case where client is not ready
+
+    // TODO 2026-10-29 (Will Free): handle case where future never completes (prune_pending_requests())
+
+    to_ll_array_client->async_send_request(
+        request,
+        // ReSharper disable once CppPassValueParameterByConstReference
+        [callback](rclcpp::Client<ToLLArray>::SharedFuture future) { // NOLINT(*-unnecessary-value-param)
+            // TODO 2026-10-28 (Will Free): handle exception
+
+            callback(future.get()->ll_points);
         }
     );
 }

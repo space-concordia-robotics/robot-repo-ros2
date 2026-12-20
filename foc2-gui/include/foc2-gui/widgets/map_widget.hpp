@@ -6,6 +6,7 @@
 #include <mln/util/run_loop.hpp>
 #include <mln/util/size.hpp>
 #include <robot_localization/srv/to_ll.hpp>
+#include <robot_localization/srv/to_ll_array.hpp>
 #include <geographic_msgs/msg/geo_point.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 
@@ -41,6 +42,10 @@ public:
     void onRenderError(std::exception_ptr exception_ptr) override;
 
     void toLatLong(const geometry_msgs::msg::PoseStamped& pose, std::function<void(const geographic_msgs::msg::GeoPoint&)> callback) const;
+    void toLatLong(
+        const std::vector<geometry_msgs::msg::PoseStamped>& poses,
+        std::function<void(const std::vector<geographic_msgs::msg::GeoPoint>&)> callback
+    ) const;
 
 protected:
     void draw() override;
@@ -56,6 +61,7 @@ private:
     void handleMouseClick(bool in_bounds, const Eigen::Vector2d& mouse_pos);
 
     rclcpp::Client<robot_localization::srv::ToLL>::SharedPtr to_ll_client;
+    rclcpp::Client<robot_localization::srv::ToLLArray>::SharedPtr to_ll_array_client;
 
     mln::LatLng selected_pos;
 
