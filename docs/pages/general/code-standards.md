@@ -33,6 +33,13 @@ It is generally recommended to avoid extremely long functions. Extremely long fu
 There is no good universally accepted standard for what is considered an "extremely long" function, as sometimes functions just need to "do a lot".
 This is a skill you will pick up over time, however you will get feedback during code reviews which will help with this.
 
+### Assertions
+
+You should make use of assertions where relevant.
+These are helpful both when running the code, as well as to any future readers, as it helps them understand what you were thinking when writing the code.
+
+Of course, you do not need to over-use assertions in order to verify obviously correct things.
+
 ## C++
 
 ### Naming
@@ -90,6 +97,15 @@ You should try to avoid C-isms, for example:
   code.message()
   ```
 - `#!cpp typedef struct {} Foo`, prefer `#!cpp struct Foo {}`
+
+### Assertions
+
+For assertions in C++, we are using [libassert](https://github.com/jeremy-rifkin/libassert/).\
+Please read its documentation:
+
+```embed
+url: https://github.com/jeremy-rifkin/libassert/
+```
 
 ### Miscellaneous
 
