@@ -76,6 +76,14 @@ MapWidget::MapWidget(ImApplication& application)
     : UiWidget(application) {}
 
 MapWidget::~MapWidget() {
+    if (map != nullptr) {
+        auto& style = map->getStyle();
+
+        for (auto&& layer_manager : this->layer_managers) {
+            layer_manager->uninstall(style);
+        }
+    }
+
     // delete the map, then the frontend, then the backend.
     // they must be deleted in this order to properly clean up their resources.
     map = nullptr;
@@ -173,6 +181,12 @@ void MapWidget::onInit() {
 }
 
 void MapWidget::onShutdown() {
+    auto& style = map->getStyle();
+
+    for (auto&& layer_manager : this->layer_managers) {
+        layer_manager->uninstall(style);
+    }
+
     // delete the map, then the frontend, then the backend.
     // they must be deleted in this order to properly clean up their resources.
     map = nullptr;
