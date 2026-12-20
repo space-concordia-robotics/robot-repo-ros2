@@ -90,7 +90,8 @@ void MapWidget::onInit() {
     to_ll_array_client = application.create_client<ToLLArray>("/toLLArray");
 
     const auto api_key = get_maptiler_api_key();
-    ASSERT(api_key.has_value(), "Not api key provided for maptiler using MAPTILER_API_KEY env variable");
+    // TODO 2026-12-20 (Will Free): tbh, unsure if this should be an assertion.
+    ASSERT(api_key.has_value(), "No api key provided for maptiler via MAPTILER_API_KEY env variable");
 
     const auto map_tiler_configuration = mln::TileServerOptions::MapTilerConfiguration();
     auto resource_options = mln::ResourceOptions::Default();
