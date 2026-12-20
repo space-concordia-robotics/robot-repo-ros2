@@ -18,7 +18,7 @@ FetchContent_Declare(
         PATCH_COMMAND
         ${CMAKE_COMMAND}
         "-DSOURCE_DIR=<SOURCE_DIR>"
-        "-DPATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/external/database-performance.patch"
+        "-DPATCHES=${CMAKE_CURRENT_SOURCE_DIR}/external/patches/"
         "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/external/patch-maplibre.cmake"
 )

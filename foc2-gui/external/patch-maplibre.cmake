@@ -18,11 +18,10 @@ function(run_git)
     endif ()
 endfunction()
 
-# reset everything to unmodified state
 run_git(submodule foreach --recursive "git reset --hard && git clean -fdx")
 
 run_git(reset --hard HEAD)
 run_git(clean -fdx)
 
-# apply patch
-run_git(apply "${PATCH_FILE}")
+run_git(apply "${PATCHES}/database-performance.patch")
+run_git(apply "${PATCHES}/clang-warnings.patch")
