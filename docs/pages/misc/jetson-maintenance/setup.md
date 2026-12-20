@@ -1,5 +1,40 @@
 # Jetson Setup
 
+??? warning "On Reproducibility, Declarability, and Automatability"
+
+    If you are reading this and thinking something similar to any of the following:
+
+    - "I should make a script for this"
+    - "I should use Nix for this"
+    - "I should make an ansible playbook for this"
+
+    Then please repeat after me:
+
+    > The Jetson setup *does not* need to be declarative.\
+    > The Jetson setup *does not* need to be reproducible.\
+    > The Jetson setup *does not* need to be automated.\
+    > The Jetson setup *does not* need to be declarative.\
+    > The Jetson setup *does not* need to be reproducible.\
+    > The Jetson setup *does not* need to be automated.
+
+    This setup process should be happening so infrequently, that it is not worth it to automate it in some form or another.
+
+    Additionally, because we are a student group,
+    you need to expect that people will join who do not know what ansible, Nix, or a variety of other tools are.\
+    The team needs to be capable of understanding and maintaining anything done today well into the future.
+
+    The entire reason this guide was written in the first place was because the old software team had left all at the same time,
+    leaving nobody who understood anything.\
+    Because of that, we threw away the old codebase and started over entirely from scratch.\
+    This setup guide was written as a continuation of that,
+    with the goal of allowing the team to have a better understanding of everything that has been configured on the Jetson.
+
+    If someone were to replace this setup guide with a script, a Nix flake/configuration, an ansible playbook, or anything else,
+    it would make it more difficult for new members who do not already have a lot of experience be able to continue to maintain the Jetson.\
+    It would be a shame if the same thing happened again, and a future iteration of the team decided to start from scratch.
+
+    These are the reasons why I, Will, chose specifically to write this as a guide rather than to make it a script or anything else.
+
 ## Initial Setup
 
 1. Follow official installation instructions
