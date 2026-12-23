@@ -28,7 +28,7 @@ FetchContent_MakeAvailable(peel_src)
 file(REAL_PATH "../peel-install" peel_INSTALL_DIR BASE_DIRECTORY "${peel_src_SOURCE_DIR}")
 file(MAKE_DIRECTORY "${peel_INSTALL_DIR}")
 
-execute_process(COMMAND meson setup --prefix "${peel_INSTALL_DIR}" "${peel_src_BINARY_DIR}" "${peel_src_SOURCE_DIR}")
+execute_process(COMMAND meson setup --reconfigure --prefix "${peel_INSTALL_DIR}" "${peel_src_BINARY_DIR}" "${peel_src_SOURCE_DIR}")
 execute_process(COMMAND meson compile -C "${peel_src_BINARY_DIR}")
 execute_process(COMMAND meson install -C "${peel_src_BINARY_DIR}")
 
