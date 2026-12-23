@@ -71,7 +71,7 @@ int ImApplication::init() {
 
     // Setup window
     constexpr SDL_InitFlags sdl_init_flags = SDL_INIT_VIDEO | SDL_INIT_GAMEPAD;
-    ASSERT(SDL_Init(sdl_init_flags), SDL_GetError());
+    ASSERT(SDL_Init(sdl_init_flags), "SDL failed to initialize", SDL_GetError());
 
     // Create window with graphics context
     constexpr SDL_WindowFlags sdl_window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_HIGH_PIXEL_DENSITY;
