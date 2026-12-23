@@ -66,6 +66,8 @@ void ImApplication::onInit() {}
 void ImApplication::onFrame() {}
 
 int ImApplication::init() {
+    SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY, "1");
+
     // Setup window
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         logger.error("Error: SDL_Init(): {}", SDL_GetError());
@@ -73,7 +75,7 @@ int ImApplication::init() {
     }
 
     // Create window with graphics context
-    window = SDL_CreateWindow(title.c_str(), 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED);
+    window = SDL_CreateWindow(title.c_str(), 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window) {
         logger.error("Error: SDL_CreateWindow(): {}", SDL_GetError());
         return -1;
@@ -104,6 +106,9 @@ int ImApplication::init() {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     // Gamepad
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+
+    io.ConfigDpiScaleFonts = true;
+    io.ConfigDpiScaleViewports = true;
 
     // Setup Dear ImGui style
     ImGui::StyleColorsDark();
