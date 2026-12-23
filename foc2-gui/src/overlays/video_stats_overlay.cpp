@@ -63,7 +63,7 @@ void VideoStatsOverlay::onDraw(ImDrawList* draw_list, const ImRect& bounds) {
         ImVec2(top_right.x + max_x + BOX_OUTER_PADDING + BOX_INNER_PADDING * 2, top_right.y + size.y + BOX_OUTER_PADDING + BOX_INNER_PADDING * 2),
         ImGui::ImColor(0, 0, 0, 128),
         6,
-        ImDrawFlags_RoundCornersAll
+        ImDrawFlags_RoundAll
     );
 
     draw_list->AddText(

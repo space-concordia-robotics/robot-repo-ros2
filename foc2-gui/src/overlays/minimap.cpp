@@ -79,7 +79,7 @@ void MiniMapOverlay::drawRobotAtCenter(ImDrawList* draw_list, const double radiu
     };
     draw_list->AddConvexPolyFilled(points.data(), std::size(points), body);
 
-    draw_list->AddPolyline(points.data(), std::size(points), accent, 0, radius / 48);
+    draw_list->AddPolyline(points.data(), std::size(points), accent, radius / 48);
 }
 
 void MiniMapOverlay::drawCompass(ImDrawList* draw_list, const double radius, const ImVec2& center, const double north_bearing) {

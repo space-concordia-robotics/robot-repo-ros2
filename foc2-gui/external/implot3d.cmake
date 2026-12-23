@@ -3,7 +3,7 @@ include(FetchContent)
 FetchContent_Declare(
         implot3d
         GIT_REPOSITORY https://github.com/brenocq/implot3d.git
-        GIT_TAG v0.4
+        GIT_TAG v0.5
         GIT_PROGRESS TRUE
 )
 

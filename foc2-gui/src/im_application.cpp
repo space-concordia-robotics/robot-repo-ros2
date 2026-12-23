@@ -127,8 +127,7 @@ int ImApplication::init() {
         Roboto_Regular_ttf,
         Roboto_Regular_ttf_len,
         std::round(16),
-        &font_config,
-        io.Fonts->GetGlyphRangesCyrillic()
+        &font_config
     );
 
     return 0;

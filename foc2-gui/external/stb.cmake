@@ -3,7 +3,7 @@ include(FetchContent)
 FetchContent_Declare(
         stb
         GIT_REPOSITORY https://github.com/nothings/stb.git
-        GIT_TAG 31c1ad37456438565541f4919958214b6e762fb4 # 2026-04-15
+        GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7 # 2026-12-11
         GIT_PROGRESS TRUE
 )
 
