@@ -2,17 +2,19 @@
 
 #include <IconsFontAwesome7.h>
 #include <imgui.h>
-#include <cstddef>
+#include <fmt/ranges.h>
 #include <image_transport/camera_common.hpp>
 #include <magic_enum/magic_enum.hpp>
 #include <misc/cpp/imgui_stdlib.h>
-#include <peel/Gst/Bin.h>
+#include <peel/Gst/ElementFactory.h>
 #include <peel/Gst/MapFlags.h>
 #include <peel/Gst/MapInfo.h>
 #include <peel/Gst/MessageType.h>
+#include <peel/Gst/PadLinkReturn.h>
 #include <peel/Gst/PadProbeInfo.h>
 #include <peel/Gst/PadProbeReturn.h>
 #include <peel/Gst/PadProbeType.h>
+#include <peel/Gst/Pipeline.h>
 #include <peel/Gst/State.h>
 #include <peel/Gst/StateChangeReturn.h>
 #include <peel/Gst/functions.h>
@@ -24,6 +26,7 @@
 #include "foc2-gui/overlays/minimap.hpp"
 #include "foc2-gui/overlays/nav_path_video_overlay.hpp"
 #include "foc2-gui/overlays/video_stats_overlay.hpp"
+#include "foc2-gui/util/fmt/gst_fmt.hpp"
 
 
 using namespace std::chrono;
@@ -31,45 +34,28 @@ using namespace std::chrono_literals;
 
 using namespace peel;
 
-template <>
-struct fmt::formatter<String> : formatter<const char*> {
-    template <typename FormatContext>
-    auto format(const String& string, FormatContext& ctx) const {
-        return formatter<const char*>::format(string.c_str(), ctx);
-    }
-};
-
 namespace magic_enum::customize {
     template <>
     constexpr customize_t enum_name(const VideoFlipMethod method) noexcept {
         switch (method) {
         case VideoFlipMethod::NONE:
             return "None";
-            break;
         case VideoFlipMethod::CLOCKWISE:
             return "Clockwise";
-            break;
         case VideoFlipMethod::ROTATE_180:
             return "Rotate 180";
-            break;
         case VideoFlipMethod::COUNTERCLOCKWISE:
             return "Counterclockwise";
-            break;
         case VideoFlipMethod::HORIZONTAL_FLIP:
             return "Horizontal Flip";
-            break;
         case VideoFlipMethod::VERTICAL_FLIP:
             return "Vertical Flip";
-            break;
         case VideoFlipMethod::UPPER_LEFT_DIAGONAL:
             return "Upper Left Diagonal";
-            break;
         case VideoFlipMethod::UPPER_RIGHT_DIAGONAL:
             return "Upper Right Diagonal";
-            break;
         case VideoFlipMethod::AUTOMATIC:
             return "Automatic";
-            break;
         }
         return invalid_tag;
     }
@@ -80,8 +66,7 @@ VideoWidget::VideoWidget(
     std::string source_url,
     std::string camera_topic,
     const bool minimap
-)
-    : UiWidget(application) {
+) : UiWidget(application) {
     stream_config.source_url = std::move(source_url);
     stream_config.camera_topic = std::move(camera_topic);
     stream_config.minimap = minimap;
@@ -186,8 +171,6 @@ void VideoWidget::draw() {
 
     ImGui::BeginChild("VideoRegion", ImVec2(0, 0), 0, ImGuiWindowFlags_NoScrollbar);
 
-    // TODO 2026-05-07 (Will Free): tint entire frame red or gray or something when no frame has been received for like 1-2s
-
     const auto avail = ImGui::GetContentRegionAvail();
 
     if (texture_id != 0u) {
@@ -205,6 +188,17 @@ void VideoWidget::draw() {
         ImGui::SetCursorPosY((avail.y - size.y) * 0.5f);
 
         ImGui::Image(texture_id, size);
+
+        if (now - last_frame > 0.5s) { // NOLINT(*-runtime-float)
+            const auto elapsed = duration<double>(now - last_frame).count();
+            const auto gray_amount = std::clamp((elapsed - 0.5) / 4, 0.0, 0.25);
+
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                ImGui::GetItemRectMin(),
+                ImGui::GetItemRectMax(),
+                ImGui::ImColor(128, 0, 0, static_cast<uint8_t>(gray_amount * 255))
+            );
+        }
 
         drawContextMenu(); // TODO 2026-05-24 (Will Free): should this be put aftr the draw overlays? idk if draw overlays will mess with it at all...
 
@@ -230,8 +224,6 @@ void VideoWidget::draw() {
     }
 
     ImGui::EndChild();
-
-    //
 
     drawConfigWindow();
 }
@@ -285,16 +277,23 @@ void VideoWidget::drawFiltersMenu() {
 
         ImGui::Spacing();
 
+        ImGui::BeginDisabled(gamma == nullptr);
         changed |= ImGui::SliderDoubleSnapping("Gamma", &filters.gamma, 0.1, 3.0, 0.1);
+        ImGui::EndDisabled();
+
+        ImGui::BeginDisabled(balance == nullptr);
         changed |= ImGui::SliderDoubleSnapping("Brightness", &filters.brightness, -1.0, 1.0, 0.1);
         changed |= ImGui::SliderDoubleSnapping("Contrast", &filters.contrast, 0.0, 3.0, 0.1);
         changed |= ImGui::SliderDoubleSnapping("Saturation", &filters.saturation, 0.0, 3.0, 0.1);
+        ImGui::EndDisabled();
 
         ImGui::Spacing();
 
         static constexpr auto VIDEO_FLIP_ENTRIES = magic_enum::enum_entries<VideoFlipMethod>();
         const auto current_index = magic_enum::enum_index(filters.rotation).value_or(0);
         const auto preview_value = magic_enum::enum_name(filters.rotation);
+
+        ImGui::BeginDisabled(videoflip == nullptr);
 
         // NOLINTNEXTLINE(*-suspicious-stringview-data-usage): preview_value is null terminated
         if (ImGui::BeginCombo("Rotation", preview_value.data(), ImGuiComboFlags_None)) {
@@ -319,9 +318,14 @@ void VideoWidget::drawFiltersMenu() {
             ImGui::EndCombo();
         }
 
+        ImGui::EndDisabled();
+
+
         ImGui::Spacing();
 
+        ImGui::BeginDisabled(sharpness == nullptr);
         changed |= ImGui::SliderDoubleSnapping("Sharpness", &filters.sharpness, 0.0, 5.0, 0.1);
+        ImGui::EndDisabled();
 
         ImGui::EndDisabled();
 
@@ -361,7 +365,6 @@ void VideoWidget::drawConfigWindow() {
             ImGui::Spacing();
 
             ImGui::SliderInt("RTSP latency (ms)", &stream_config_next.rtspsrc_latency, 0, 1000);
-            ImGui::SliderInt("Jitterbuffer latency (ms)", &stream_config.jitterbuffer_latency, 0, 1000);
 
             ImGui::Spacing();
 
@@ -395,6 +398,11 @@ void VideoWidget::drawConfigWindow() {
 
 void VideoWidget::videoThread() {
     while (running) {
+        balance = nullptr;
+        gamma = nullptr;
+        sharpness = nullptr;
+        videoflip = nullptr;
+
         pipeline = createPipeline();
 
         if (pipeline == nullptr) {
@@ -402,18 +410,15 @@ void VideoWidget::videoThread() {
             continue;
         }
 
-        const auto pipeline_bin = pipeline->cast<Gst::Bin>();
+        uribin = pipeline->get_by_name("src").cast<Gst::Bin>();
 
-        rtspsrc = pipeline_bin->get_by_name("src");
-        jitterbuffer = pipeline_bin->get_by_name("jitter");
+        appsink = pipeline->get_by_name("appsink").cast<GstApp::AppSink>();
 
-        appsink = std::move(pipeline_bin->get_by_name("appsink")).cast<GstApp::AppSink>();
-
-        balance = pipeline_bin->get_by_name("balance");
-        gamma = pipeline_bin->get_by_name("gamma");
-        sharpness = pipeline_bin->get_by_name("sharpness");
+        balance = pipeline->get_by_name("balance");
+        gamma = pipeline->get_by_name("gamma");
+        sharpness = pipeline->get_by_name("sharpness");
         // TODO 2026-05-20 (Will Free): determine initial videoflip from camera frame
-        videoflip = pipeline_bin->get_by_name("videoflip");
+        videoflip = pipeline->get_by_name("videoflip");
 
         configureAppsink();
         applyStreamConfig();
@@ -422,8 +427,6 @@ void VideoWidget::videoThread() {
         // TODO 2026-05-07 (Will Free): we are currently not recording the latency of the RTSP stream.
         //  this can be done by listening to RTCP packets from the RTSP stream,
         //  and then getting the difference between the current time and the time in the packet.
-
-        configureJitterbuffer();
 
         runPipelineLoop();
 
@@ -434,42 +437,163 @@ void VideoWidget::videoThread() {
     }
 }
 
-FloatPtr<Gst::Bin> VideoWidget::createPipeline() const {
-    // TODO 2026-05-07 (Will Free): replace this pipeline string with creating each of the elements individually
-    //  via gst_element_factory_make(), then linking them together.
+FloatPtr<Gst::Bin> VideoWidget::createPipeline() { // NOLINT(*-function-cognitive-complexity)
+    // TODO 2026-12-02 (Will Free): use some kind of unique id here
+    auto pipeline = Gst::Pipeline::create(/*fmt::format("foc2-video-{}", 0).c_str()*/ nullptr);
 
-    // TODO 2026-05-22 (Will Free): when switching to creating the elements individually,
-    //  maybe consider something that checks if rtspsrc exists, and if yes using it.
-
-    // TODO 2026-05-23 (Will Free): maybe consider replacing rtspsrc with playbin and using an rtsp:// URI? idk if playbin lets you set the latency
-
-    static constexpr auto GSTREAMER_PIPELINE = "rtspsrc name=src ! "
-        "rtpjitterbuffer name=jitter ! " // TODO 2026-05-23 (Will Free): I think this additional jitterbuffer is just adding unecessary latency?
-        "rtph264depay ! "
-        "decodebin ! "
-        "videoconvert ! "
-        "videobalance name=balance ! "
-        "gamma name=gamma ! "
-        "frei0r-filter-sharpness name=sharpness ! "
-        "videoflip name=videoflip ! "
-        "video/x-raw,format=RGBA ! "
-        "appsink name=appsink sync=true";
-
-    peel::UniquePtr<GLib::Error> error = nullptr;
-
-    auto pipeline = Gst::parse_launch(GSTREAMER_PIPELINE, &error);
-
-    if (pipeline == nullptr || error != nullptr) {
-        logger.error("Failed to create GStreamer pipeline: {}", error ? error->message : "unknown");
+    if (pipeline == nullptr) {
+        logger.error("Could not create new GStreamer pipeline");
         return nullptr;
     }
 
-    auto pipeline_bin = std::move(pipeline).cast<Gst::Bin>();
+    const auto make_element = [this](std::initializer_list<const char*> factory_names, const char* name = nullptr) -> FloatPtr<Gst::Element> {
+        for (const auto [index, factory_name] : factory_names | std::views::enumerate) {
+            const auto factory = Gst::ElementFactory::find(factory_name);
+            if (factory == nullptr) {
+                logger.warn(
+                    "Could not create GStreamer element type {} for '{}': factory not found.",
+                    factory_name, name ? name : "unnamed"
+                );
+                continue;
+            }
 
-    const auto rtspsrc = pipeline_bin->get_by_name("src");
-    rtspsrc->set_property<String>("location", stream_config.source_url.data());
+            auto element = factory->create(name);
+            if (element == nullptr) {
+                logger.warn("Could not GStreamer element type {} for '{}': factory was found, but element could not be created.");
+                continue;
+            }
 
-    return pipeline_bin;
+            return element;
+        }
+
+        logger.error(
+            "Could not create GStreamer pipeline: '{}' element could not be created. Tried: {}",
+            name ? name : factory_names.size() ? *factory_names.begin() : "unnamed", // NOLINT(*-avoid-nested-conditional-operator)
+            std::vector(factory_names)
+        );
+
+        return nullptr;
+    };
+
+    auto decodebin = make_element({"uridecodebin3", "uridecodebin"}, "src").cast<Gst::Bin>();
+    if (decodebin == nullptr)
+        return nullptr;
+
+    auto convert = make_element({"videoconvert"}, "convert");
+    if (convert == nullptr)
+        return nullptr;
+
+    auto convert_filters = make_element({"videoconvert"}, nullptr);
+    if (convert_filters == nullptr)
+        return nullptr;
+
+    auto appsink = make_element({"appsink"}, "appsink").cast<GstApp::AppSink>();
+    if (appsink == nullptr)
+        return nullptr;
+    appsink->set_sync(true);
+
+    auto capsfilter = make_element({"capsfilter"});
+    if (capsfilter == nullptr)
+        return nullptr;
+    capsfilter->set_property<Gst::Caps>("caps", Gst::Caps::from_string("video/x-raw,format=RGBA"));
+
+
+    std::vector<FloatPtr<Gst::Element>> elements;
+    const auto push_optional_filter = [&elements, this](const std::initializer_list<const char*> element_names, const char* name) {
+        for (const auto element_name : element_names) {
+            if (auto element = Gst::ElementFactory::make(element_name, name); element != nullptr) {
+                elements.push_back(std::move(element));
+                return;
+            }
+        }
+
+        logger.warn("Could not create GStreamer filter element '{}', this filter will be unavailable. Tried: {}", name, std::vector(element_names));
+    };
+
+    elements.push_back(std::move(convert));
+
+    push_optional_filter({"videobalance"}, "balance");
+    push_optional_filter({"gamma"}, "gamma");
+    push_optional_filter({"gaussianblur", "frei0r-filter-sharpness"}, "sharpness");
+    push_optional_filter({"videoflip"}, "videoflip");
+
+    elements.emplace_back(std::move(convert_filters));
+    elements.emplace_back(std::move(capsfilter));
+    elements.emplace_back(std::move(appsink));
+
+    std::vector<peel::RefPtr<Gst::Element>> refs;
+
+    for (auto& element : elements) {
+        refs.emplace_back(element);
+        // elements cannot be used after this point, only refs
+        pipeline->add(std::move(element));
+    }
+
+    for (auto&& [previous, current] : refs | std::views::adjacent<2>) {
+        if (!previous->link(current)) {
+            logger.error("Could not create GStreamer pipeline: failed to link {} and {}", previous->get_name(), current->get_name());
+            return nullptr;
+        }
+    }
+
+    this->first_filter = refs.front();
+
+    decodebin->set_property<bool>("instant-uri", true);
+    decodebin->set_property<String>("uri", stream_config.source_url.data());
+
+    decodebin->connect_deep_element_added([&](Gst::Bin*, Gst::Bin* /*bin*/, Gst::Element* element) {
+        // TODO 2026-12-03 (Will Free): configure latency for non-rtsp sources
+
+        if (const auto name = element->get_factory()->get_name(); name == "rtspsrc") {
+            rtspsrc = element;
+            element->set_property<gint>("latency", stream_config.rtspsrc_latency);
+        } else if (name == "rtpjitterbuffer") {
+            jitterbuffer = element;
+            if (const auto jitterbuffer_sink_pad = jitterbuffer->get_static_pad("sink")) {
+                jitterbuffer_sink_pad->add_probe(
+                    Gst::Pad::ProbeType::BUFFER,
+                    [&](Gst::Pad* pad, const Gst::Pad::ProbeInfo* info) -> Gst::Pad::ProbeReturn {
+                        return onJitterbufferProbe(pad, info);
+                    }
+                );
+            }
+        }
+    });
+
+    decodebin->connect_pad_added([&](Gst::Element* src, Gst::Pad* new_pad) {
+        const auto sink_pad = this->first_filter->get_static_pad("sink");
+
+        if (sink_pad->is_linked()) {
+            logger.warn("Cannot link pad {:c} on {} because {:pv} is already linked", *new_pad, *src, this->first_filter);
+            return;
+        }
+
+        auto caps = new_pad->get_current_caps();
+
+        if (caps == nullptr) {
+            caps = new_pad->query_caps(nullptr);
+        }
+
+        if (caps == nullptr || caps->is_empty()) {
+            logger.warn("Pad {:c} on {} has capabilities that were null or empty", *new_pad, *src);
+            return;
+        }
+
+        if (const auto raw_video_caps = Gst::Caps::from_string("video/x-raw"); !caps->can_intersect(raw_video_caps)) {
+            logger.warn("Pad {:c} on {} has capabilities that cannot be accepted: {}", *new_pad, *src, caps);
+            return;
+        }
+
+        logger.debug("linking {:pv} to {:pv}", *src, this->first_filter);
+
+        if (new_pad->link(sink_pad) != Gst::Pad::LinkReturn::OK) {
+            logger.warn("Failed to link pad {:c} on {} to {:pv}", *new_pad, *src, this->first_filter);
+        }
+    });
+
+    pipeline->add(std::move(decodebin));
+
+    return pipeline;
 }
 
 void VideoWidget::configureAppsink() {
@@ -484,17 +608,6 @@ void VideoWidget::configureAppsink() {
     };
 
     appsink->set_callbacks(reinterpret_cast<GstApp::AppSinkCallbacks*>(&appsink_callbacks), this, nullptr);
-}
-
-void VideoWidget::configureJitterbuffer() {
-    if (const auto jitterbuffer_sink_pad = jitterbuffer->get_static_pad("sink")) {
-        jitterbuffer_sink_pad->add_probe(
-            Gst::Pad::ProbeType::BUFFER,
-            [this](Gst::Pad* pad, const Gst::Pad::ProbeInfo* info) -> Gst::Pad::ProbeReturn {
-                return onJitterbufferProbe(pad, info);
-            }
-        );
-    }
 }
 
 Gst::Pad::ProbeReturn VideoWidget::onJitterbufferProbe(Gst::Pad* /*pad*/, const Gst::Pad::ProbeInfo* info) {
@@ -646,8 +759,8 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
     const auto caps = sample->get_caps();
     const auto caps_structure = caps->get_structure(0);
 
-    int width = 0;
-    int height = 0;
+    auto width = 0;
+    auto height = 0;
     caps_structure->get_int("width", &width);
     caps_structure->get_int("height", &height);
 
@@ -655,7 +768,7 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
     Gst::MapInfo map; // NOLINT(*-pro-type-member-init)
     if (buffer->map(&map, Gst::MapFlags::READ)) {
         {
-            std::scoped_lock lock(frame_mutex);
+            std::scoped_lock lock(frame_write_mutex);
 
             if (next_frame.cols != width || next_frame.rows != height || next_frame.type() != CV_8UC4) {
                 next_frame = cv::Mat(height, width, CV_8UC4);
@@ -663,8 +776,8 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
 
             {
                 std::scoped_lock stats_lock(stats_mutex);
-                video_stats.width = current_frame.cols;
-                video_stats.height = current_frame.rows;
+                video_stats.width = next_frame.cols;
+                video_stats.height = next_frame.rows;
             }
 
             // note: this currently assumes that the matrix type is always a CV_8U/CV_8S
@@ -672,7 +785,13 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
             // this is probably fine, as we only ever use CV_8UC4.
             // so long as that doesn't change, this should be equivalent to just width * height * 4.
             buffer->extract(0, ArrayRef(next_frame.data, static_cast<size_t>(next_frame.rows * next_frame.cols * next_frame.channels())));
+        }
+
+        {
+            std::scoped_lock lock(frame_read_mutex, frame_write_mutex);
+
             new_frame_available = true;
+            std::swap(current_frame, next_frame);
         }
 
         buffer->unmap(&map);
@@ -690,18 +809,15 @@ GstFlowReturn VideoWidget::onNewSample(GstApp::AppSink* sink) {
 }
 
 void VideoWidget::updateTexture() {
-    {
-        std::scoped_lock lock(frame_mutex);
+    std::scoped_lock lock(frame_read_mutex);
 
-        if (!new_frame_available)
-            return;
+    if (!new_frame_available)
+        return;
 
-        if (next_frame.empty())
-            return;
+    if (current_frame.empty())
+        return;
 
-        std::swap(current_frame, next_frame);
-        new_frame_available = false;
-    }
+    new_frame_available = false;
 
     // TODO 2026-05-23 (Will Free): consider using something like glupload in the gstreamer pipeline,
     //  see: https://gstreamer.freedesktop.org/documentation/additional/design/opengl.html
@@ -766,10 +882,13 @@ void VideoWidget::applyStreamConfig() {
     if (pipeline == nullptr)
         return;
 
-    rtspsrc->set_property<String>("location", stream_config.source_url.data());
-    rtspsrc->set_property<gint>("latency", stream_config.rtspsrc_latency);
+    uribin->set_property<String>("uri", stream_config.source_url.data());
 
-    jitterbuffer->set_property<gint>("latency", stream_config.jitterbuffer_latency);
+    if (rtspsrc) {
+        rtspsrc->set_property<gint>("latency", stream_config.rtspsrc_latency);
+    } else {
+        logger.warn("Tried to configure latency when rtspsrc is a nullptr");
+    }
 }
 
 void VideoWidget::applyFilters(const FilterState& filters, const bool update_flip) const {
@@ -787,7 +906,11 @@ void VideoWidget::applyFilters(const FilterState& filters, const bool update_fli
     }
 
     if (sharpness) {
-        sharpness->set_property<gdouble>("amount", filters.sharpness);
+        if (const auto sharpness_name = std::string(sharpness->get_factory()->get_name()); sharpness_name == "frei0r-filter-sharpness") {
+            sharpness->set_property<gdouble>("amount", filters.sharpness);
+        } else {
+            sharpness->set_property<gdouble>("sigma", -filters.sharpness); // gaussianblur: positive for blur, negative for sharpen
+        }
     }
 
     if (update_flip) {
@@ -795,8 +918,8 @@ void VideoWidget::applyFilters(const FilterState& filters, const bool update_fli
     }
 }
 
-void VideoWidget::applyFlip(VideoFlipMethod rotation) const {
+void VideoWidget::applyFlip(const VideoFlipMethod rotation) const {
     if (videoflip) {
-        videoflip->set_property<gint>("method", static_cast<gint>(rotation));
+        videoflip->set_property<gint>("method", std::to_underlying(rotation));
     }
 }
