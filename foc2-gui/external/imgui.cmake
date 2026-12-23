@@ -31,7 +31,7 @@ target_compile_options(imgui PRIVATE -w -Wno-everything)
 
 target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR})
 
-target_compile_definitions(imgui PUBLIC IMGUI_ENABLE_FREETYPE IMGUI_DEFINE_MATH_OPERATORS)
+target_compile_definitions(imgui PUBLIC IMGUI_ENABLE_FREETYPE IMGUI_DEFINE_MATH_OPERATORS IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 
 target_link_libraries(imgui PUBLIC SDL3::SDL3 OpenGL::GL Freetype::Freetype)
 
