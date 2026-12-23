@@ -3,7 +3,7 @@ include(FetchContent)
 FetchContent_Declare(
         imgui
         GIT_REPOSITORY https://github.com/ocornut/imgui.git
-        GIT_TAG v1.92.7-docking
+        GIT_TAG v1.93.1-docking
         GIT_PROGRESS TRUE
 )
 
