@@ -49,7 +49,7 @@ void drawArucoMarker(
     points.at(corners.size()) = points.at(0);
 
     // TODO 2026-05-05 (Will Free): scale thickness with distance
-    draw_list->AddPolyline(points.data(), corners.size() + 1, marker_color, 0, 1.0);
+    draw_list->AddPolyline(points.data(), corners.size() + 1, marker_color, 1.0);
 
     // marker for the corner
     draw_list->AddRect(
@@ -57,7 +57,6 @@ void drawArucoMarker(
         {points.at(0).x + 3, points.at(0).y + 3},
         corners.size() + 1,
         ImGui::ImColor(0, 0, 255, 255),
-        0,
         1.0
     );
 

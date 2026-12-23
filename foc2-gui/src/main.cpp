@@ -178,7 +178,8 @@ protected:
         style.Colors[ImGuiCol_ChildBg] = ImVec4(0.16, 0.16, 0.16, 1.0);
 
         style.AntiAliasedLines = true;
-        style.AntiAliasedLinesUseTex = true;
+        style.AntiAliasedLineEnds = true;
+        style.AntiAliasedFill = true;
 
         // TODO 2026-05-24 (Will Free): for now we're just disabling the ini file so layout is never saved
         //  eventually, we should make sure to save the layout somewhere.

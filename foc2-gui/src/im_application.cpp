@@ -67,12 +67,14 @@ void ImApplication::onInit() {}
 void ImApplication::onFrame() {}
 
 int ImApplication::init() {
+    SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_SCALE_TO_DISPLAY, "1");
+
     // Setup window
     constexpr SDL_InitFlags sdl_init_flags = SDL_INIT_VIDEO | SDL_INIT_GAMEPAD;
     ASSERT(SDL_Init(sdl_init_flags), SDL_GetError());
 
     // Create window with graphics context
-    constexpr SDL_WindowFlags sdl_window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED;
+    constexpr SDL_WindowFlags sdl_window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     window = ASSERT_VAL(SDL_CreateWindow(title.c_str(), 1280, 720, sdl_window_flags) != nullptr, "Failed to create window", SDL_GetError());
 
     gl_context = ASSERT_VAL(SDL_GL_CreateContext(window) != nullptr, "Failed to create OpenGL context for window", SDL_GetError());
@@ -101,6 +103,9 @@ int ImApplication::init() {
     // Gamepad
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
+    io.ConfigDpiScaleFonts = true;
+    io.ConfigDpiScaleViewports = true;
+
     // Setup Dear ImGui style
     ImGui::StyleColorsDark();
     // ImGui::StyleColorsLight();
@@ -123,8 +128,7 @@ int ImApplication::init() {
         Roboto_Regular_ttf,
         Roboto_Regular_ttf_len,
         std::round(16),
-        &font_config,
-        io.Fonts->GetGlyphRangesCyrillic()
+        &font_config
     );
 
     return 0;
