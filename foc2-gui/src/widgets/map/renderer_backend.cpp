@@ -2,7 +2,6 @@
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_opengl.h>
-#include <SDL3/SDL_opengles2.h>
 #include <libassert/assert.hpp>
 #include <mln/gfx/context.hpp>
 #include <mln/gl/renderable_resource.hpp>
