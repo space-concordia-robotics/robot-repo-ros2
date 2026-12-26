@@ -16,7 +16,7 @@ For your intro task, please read the [Intro Task](./intro-task.md) page.
 
 Once you have finished your intro task, it is recommended that you read the following pages to help get you up to speed with how we do things:
 
-- [ ] [Code Standards](../general/code-standards.md)
-- [ ] [IDE Setup](../general/ide-setup.md)
-- [ ] [Contributing](../general/contributing/index.md)
+- [ ] [Code Standards](../code-standards.md)
+- [ ] [IDE Setup](../ide-setup.md)
+- [ ] [Contributing](../contributing/index.md)
 - [ ] Any other page on this wiki! This list is not comprehensive, it's just something to help you get started :)

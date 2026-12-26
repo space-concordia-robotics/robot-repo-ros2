@@ -4,7 +4,7 @@ The video stream widget is used to display a camera from the rover.
 
 ## Video Stream
 
-The video stream widget is based on [GStreamer](../misc/gstreamer.md) and uses RTSP streams.
+The video stream widget is based on [GStreamer](../video/gstreamer.md) and uses RTSP streams.
 
 Because GStreamer is [GLib](https://docs.gtk.org/glib/)-based[^glib-sucks], in order to make it easier to work
 with, [peel](https://bugaevc.pages.gitlab.gnome.org/peel/) is used to provide C++ bindings for it. peel uses

@@ -596,7 +596,7 @@ Install necessary dependencies
 apt-fast install busybox can-utils nvidia-l4t-kernel-oot-modules
 ```
 
-Install the files referenced in [CAN Bus documentation](../../hardware/canbus.md), then run
+Install the files referenced in [CAN Bus documentation](../../ttc/hardware/canbus.md), then run
 
 ```bash
 sudo udevadm control --reload-rules
