@@ -1,4 +1,4 @@
-#include "foc2-gui/widgets/map_widget.hpp"
+#include "foc2-gui/widgets/map/map_widget.hpp"
 
 #include <fstream>
 #include <imgui.h>

@@ -3,7 +3,7 @@
 #include <ros2_fmt_logger/logger.hpp>
 
 #include "foc2-gui/im_application.hpp"
-#include "foc2-gui/widgets/map_widget.hpp"
+#include "../map_widget.hpp"
 
 class MaplibreLayerManager {
 public:

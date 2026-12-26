@@ -146,7 +146,7 @@ scrb_add_executable(${PROJECT_NAME}
         # widgets
         src/widgets/logs_widget.cpp
         src/widgets/video_widget.cpp
-        src/widgets/map_widget.cpp
+        src/widgets/map/map_widget.cpp
 
         # maplibre renderer
         src/widgets/map/renderer_frontend.cpp

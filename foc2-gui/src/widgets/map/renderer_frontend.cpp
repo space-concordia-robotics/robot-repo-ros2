@@ -6,7 +6,7 @@
 #include <mln/renderer/renderer.hpp>
 #include <mln/util/instrumentation.hpp>
 
-#include "foc2-gui/widgets/map_widget.hpp"
+#include "foc2-gui/widgets/map/map_widget.hpp"
 
 SDL3OpenGLRendererFrontend::SDL3OpenGLRendererFrontend(std::unique_ptr<mln::Renderer> renderer, MapWidget& widget, mln::gfx::RendererBackend& backend)
     : renderer(std::move(renderer)),

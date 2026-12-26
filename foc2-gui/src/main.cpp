@@ -13,8 +13,8 @@
 #include "foc2-gui/im_application_state.hpp"
 #include "foc2-gui/util/resources.hpp"
 #include "foc2-gui/widgets/logs_widget.hpp"
-#include "foc2-gui/widgets/map_widget.hpp"
 #include "foc2-gui/widgets/video_widget.hpp"
+#include "foc2-gui/widgets/map/map_widget.hpp"
 
 // include stb image implementation
 #define STB_IMAGE_IMPLEMENTATION
