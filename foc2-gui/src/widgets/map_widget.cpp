@@ -442,16 +442,7 @@ void MapWidget::configureStyle() {
 
     this->layer_managers.push_back(std::make_unique<ArucoMarkerLayerManager>(application, *this));
     this->layer_managers.push_back(std::make_unique<Nav2PathLayerManager>(application, *this));
-
-    // TODO 2026-11-30 (Will Free): this does not work.
-    //  I do not know WHY it does not work.
-    //  I have spent countless hours trying to figure out why it does not work.
-    //  adding the LocationIndicatorLayer seems to cause some OpenGL error somewhere,
-    //  which manifests as std::bad_alloc being thrown.
-    //  however, the std::bad_alloc is not actually the cause.
-    //  the error occurs before that, I just cannot diagnose what actually causes it.
-    //  if you want to look into this, good luck.
-    // this->layer_managers.push_back(std::make_unique<NavsatFixLayerManager>(application, *this));
+    this->layer_managers.push_back(std::make_unique<NavsatFixLayerManager>(application, *this));
 
     for (auto&& layer_manager : this->layer_managers) {
         layer_manager->install(style);

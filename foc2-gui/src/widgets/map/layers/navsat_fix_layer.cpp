@@ -110,26 +110,24 @@ void NavsatFixLayerManager::install(mln::style::Style& style) {
     puck_layer->setBearingTransition(mln::style::TransitionOptions(mln::Duration::zero(), mln::Duration::zero()));
     puck_layer->setBearing(mln::style::Rotation(0.0));
 
-    puck_layer->setAccuracyRadiusBorderColor(premultiply(mln::Color{0.0f, 1.0f, 0.2f, 0.4f}));
-    puck_layer->setTopImageSize(0.18f);
-    puck_layer->setBearingImageSize(0.26f);
-    puck_layer->setShadowImageSize(0.2f);
-    puck_layer->setImageTiltDisplacement(7.0f); // set to 0 for a "flat" puck
-    puck_layer->setPerspectiveCompensation(0.9f);
+    puck_layer->setAccuracyRadiusBorderColor(premultiply(mln::Color{0.0, 1.0, 0.2, 0.4}));
+    puck_layer->setTopImageSize(0.18);
+    puck_layer->setBearingImageSize(0.26);
+    puck_layer->setShadowImageSize(0.15);
+    puck_layer->setImageTiltDisplacement(6.5);
+    puck_layer->setPerspectiveCompensation(0.9);
 
-    style.addImage(std::make_unique<mln::style::Image>("puck.png", load_resource_image("puck.png"), 1.0));
-    style.addImage(std::make_unique<mln::style::Image>("puck_shadow.png", load_resource_image("puck_shadow.png"), 1.0));
-    style.addImage(std::make_unique<mln::style::Image>("puck_hat.png", load_resource_image("puck_hat.png"), 1.0));
+    style.addImage(std::make_unique<mln::style::Image>("puck", load_resource_image("puck.png"), 1.0));
+    style.addImage(std::make_unique<mln::style::Image>("puck_shadow", load_resource_image("puck_shadow.png"), 1.0));
+    style.addImage(std::make_unique<mln::style::Image>("puck_hat", load_resource_image("puck_hat.png"), 1.0));
 
 
-    puck_layer->setBearingImage(Image("puck.png"));
-    puck_layer->setShadowImage(Image("puck_shadow.png"));
-    puck_layer->setTopImage(Image("puck_hat.png"));
+    puck_layer->setBearingImage(Image("puck"));
+    puck_layer->setShadowImage(Image("puck_shadow"));
+    puck_layer->setTopImage(Image("puck_hat"));
 
     this->puck_layer = puck_layer.get();
     style.addLayer(std::move(puck_layer));
-
-    this->puck_layer->setVisibility(mln::style::VisibilityType::Visible);
 }
 
 void NavsatFixLayerManager::uninstall(mln::style::Style& style) {
@@ -158,11 +156,19 @@ void NavsatFixLayerManager::update() {
 }
 
 void NavsatFixLayerManager::enable() {
-    //
+    std::scoped_lock lock(mutex);
+
+    ASSERT(puck_layer != nullptr, "Puck layer was not initialized");
+
+    puck_layer->setVisibility(mln::style::VisibilityType::Visible);
 }
 
 void NavsatFixLayerManager::disable() {
-    //
+    std::scoped_lock lock(mutex);
+
+    ASSERT(puck_layer != nullptr, "Puck layer was not initialized");
+
+    puck_layer->setVisibility(mln::style::VisibilityType::None);
 }
 
 void NavsatFixLayerManager::onNavSatFix(const NavSatFix::ConstSharedPtr& msg) {
