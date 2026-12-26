@@ -9,8 +9,11 @@ The maplibre implementation uses a custom platform in order to integrate it with
 which means we have our own frontend & backend implementation.
 
 We have a custom style (`foc2-gui/resources/style.json`) which gets tiles from [MapTiler](https://maptiler.com/) and [VersaTiles](https://versatiles.org/).
-In order to run the program you need a [MapTiler API key](https://docs.maptiler.com/guides/developer/credentials/api-key/),
+In order to run the program you need a [MapTiler API key](https://docs.maptiler.com/guides/developer/credentials/api-key/)[^maptiler-cost],
 which you need to specify using the `MAPTILER_API_KEY` environment variable.
+If you do not provide this variable, then the application will not launch.
+
+[^maptiler-cost]: You can create a MapTiler account and get an API key for completely free.
 
 ## Updating Maplibre
 
@@ -29,9 +32,9 @@ It persists detected tags, so even if the tag goes out of view, it will still be
 
 ### NavSat Fix Layer
 
-!!! warning "Currently Broken"
+This layer is used to display the current GPS coordinates of the robot in the map.
 
-    This layer is currently broken and either causes the map to render completely black or for `#!cpp std::bad_alloc()` to be thrown.
+### Nav2 Path Layer
 
-This layer is used to display the current GPS coordinates of the robot.
+This layer displays the current nav2 navigation plan path.
 
