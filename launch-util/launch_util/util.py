@@ -25,8 +25,6 @@ def flatten_substitutions(nested: SomeSubstitutionsType | Iterable[SomeSubstitut
             for item in element:
                 yield from inner_flatten(item)
         else:
-            assert not isinstance(element, Iterable)
-
             yield from normalize_to_list_of_substitutions(element)
 
     return list(inner_flatten(nested))
