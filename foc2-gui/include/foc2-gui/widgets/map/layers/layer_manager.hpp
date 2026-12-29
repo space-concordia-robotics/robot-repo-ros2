@@ -28,8 +28,8 @@ public:
 
 protected:
     // NOLINTBEGIN(*-non-private-member-variables-in-classes)
-    std::reference_wrapper<MapWidget> widget;
-    std::reference_wrapper<ImApplication> application;
+    MapWidget& widget;
+    ImApplication& application;
     ros2_fmt_logger::Logger logger;
     // NOLINTEND(*-non-private-member-variables-in-classes)
 };
