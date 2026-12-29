@@ -138,13 +138,13 @@ void NavsatFixLayerManager::uninstall(mln::style::Style& style) {
     this->puck_layer = nullptr;
 }
 
-void NavsatFixLayerManager::update() {
+bool NavsatFixLayerManager::update() {
     std::scoped_lock lock(mutex);
 
     ASSERT(puck_layer != nullptr, "Puck layer was not initialized");
 
     if (!has_update)
-        return;
+        return false;
 
     has_update = false;
 
@@ -153,6 +153,7 @@ void NavsatFixLayerManager::update() {
 
     // TODO 2026-11-20 (Will Free): set bearing
     // marker_layer->setBearing()
+    return true;
 }
 
 void NavsatFixLayerManager::enable() {

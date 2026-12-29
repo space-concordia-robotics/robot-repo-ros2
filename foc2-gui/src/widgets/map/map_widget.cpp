@@ -316,11 +316,9 @@ void MapWidget::draw() {
 
     run_loop.runOnce();
 
-    // TODO 2026-10-29 (Will Free): setting dirty to true is a hack to always force re-rendering. get rid of this later.
-    dirty = true;
-
     for (auto&& layer_manager : this->layer_managers) {
-        layer_manager->update();
+        if (layer_manager->update())
+            invalidate();
     }
 
     if (dirty && renderer_frontend) {
@@ -329,9 +327,6 @@ void MapWidget::draw() {
         const auto scope = mln::gfx::BackendScope(*backend);
 
         renderer_frontend->render();
-
-        // TODO 2026-08-10 (Will Free): don't invalidate every frame, only invalidate when we actually need to re-render the map
-        invalidate();
     }
 
     // update time after render

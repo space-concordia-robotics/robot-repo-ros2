@@ -29,7 +29,7 @@ public:
     virtual void install(mln::style::Style& style) = 0;
     virtual void uninstall(mln::style::Style& style) = 0;
 
-    virtual void update() = 0;
+    virtual bool update() = 0;
 
     virtual void enable() = 0;
     virtual void disable() = 0;

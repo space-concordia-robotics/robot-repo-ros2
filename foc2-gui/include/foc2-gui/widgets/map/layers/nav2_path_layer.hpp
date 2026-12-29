@@ -24,7 +24,7 @@ public:
 
     void install(mln::style::Style& style) override;
     void uninstall(mln::style::Style& style) override;
-    void update() override;
+    bool update() override;
     void enable() override;
     void disable() override;
 

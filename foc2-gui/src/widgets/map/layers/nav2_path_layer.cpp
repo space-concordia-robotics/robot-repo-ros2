@@ -102,14 +102,14 @@ void Nav2PathLayerManager::uninstall(mln::style::Style& style) {
     path_source = nullptr;
 }
 
-void Nav2PathLayerManager::update() {
+bool Nav2PathLayerManager::update() {
     std::scoped_lock lock(mutex);
 
     ASSERT(path_layer != nullptr, "Path layer was not initialized");
     ASSERT(path_source != nullptr, "Path source was not initialized");
 
     if (!has_update)
-        return;
+        return false;
 
     // TODO 2026-12-20 (Will Free): update throttling?
 
@@ -140,6 +140,8 @@ void Nav2PathLayerManager::update() {
     // TODO 2026-12-20 (Will Free): session trail (i.e. the path taken for the current session)
 
     path_source->setGeoJSON(mln::GeoJSON(std::move(collection)));
+
+    return true;
 }
 
 void Nav2PathLayerManager::enable() {

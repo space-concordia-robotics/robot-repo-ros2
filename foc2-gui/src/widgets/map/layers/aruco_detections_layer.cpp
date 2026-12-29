@@ -235,14 +235,14 @@ void ArucoMarkerLayerManager::uninstall(mln::style::Style& style) {
     marker_source = nullptr;
 }
 
-void ArucoMarkerLayerManager::update() {
+bool ArucoMarkerLayerManager::update() {
     std::scoped_lock lock(mutex);
 
     ASSERT(marker_layer != nullptr, "Marker layer was not initialized");
     ASSERT(marker_source != nullptr, "Marker layer was not initialized");
 
     if (!has_update)
-        return;
+        return false;
 
     has_update = false;
 
@@ -267,6 +267,8 @@ void ArucoMarkerLayerManager::update() {
     }
 
     marker_source->setGeoJSON(mln::GeoJSON{collection});
+
+    return true;
 }
 
 void ArucoMarkerLayerManager::enable() {
