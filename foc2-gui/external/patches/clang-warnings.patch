@@ -1,0 +1,54 @@
+From: Will Free <william.free@12oclockpoint.com>
+Date: Sat, 19 Dec 2026 22:30:53 -0500
+Subject: [PATCH] Fix clang 23 warnings
+
+Patches from maplibre/maplibre-native#4863
+---
+ platform/default/src/mln/util/monotonic_timer.cpp | 12 ++++++------
+ test/gl/object.test.cpp                           |  2 +-
+ 2 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/platform/default/src/mln/util/monotonic_timer.cpp b/platform/default/src/mln/util/monotonic_timer.cpp
+index 43d268369..53d455d21 100644
+--- a/platform/default/src/mln/util/monotonic_timer.cpp
++++ b/platform/default/src/mln/util/monotonic_timer.cpp
+@@ -2,20 +2,20 @@
+ 
+ #include <cassert>
+ #include <chrono>
++#include <type_traits>
+ 
+ namespace mln {
+ namespace util {
+ 
+ // Prefer high resolution timer if it is monotonic
+ namespace {
+-template <typename T, std::enable_if_t<std::chrono::high_resolution_clock::is_steady, T>* = nullptr>
+-T sample() {
+-    return std::chrono::duration_cast<T>(std::chrono::high_resolution_clock::now().time_since_epoch());
+-}
++using Clock = std::conditional_t<std::chrono::high_resolution_clock::is_steady,
++                                 std::chrono::high_resolution_clock,
++                                 std::chrono::steady_clock>;
+ 
+-template <typename T, std::enable_if_t<!std::chrono::high_resolution_clock::is_steady, T>* = nullptr>
++template <typename T>
+ T sample() {
+-    return std::chrono::duration_cast<T>(std::chrono::steady_clock::now().time_since_epoch());
++    return std::chrono::duration_cast<T>(Clock::now().time_since_epoch());
+ }
+ } // namespace
+ 
+diff --git a/test/gl/object.test.cpp b/test/gl/object.test.cpp
+index 7984d2372..1a7da06d3 100644
+--- a/test/gl/object.test.cpp
++++ b/test/gl/object.test.cpp
+@@ -11,7 +11,7 @@ using namespace mln;
+ 
+ namespace {
+ 
+-static bool getFlag = false;
++[[maybe_unused]] static bool getFlag = false;
+ static bool setFlag = false;
+ 
+ } // namespace

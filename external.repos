@@ -3,3 +3,8 @@ repositories:
     type: git
     url: https://github.com/otamachan/rclcpp_async.git
     version: main
+  # temporarily vendored until nix-ros-overlay updates
+  robot_localization:
+    type: git
+    url: https://github.com/cra-ros-pkg/robot_localization.git
+    version: 3.8.4
