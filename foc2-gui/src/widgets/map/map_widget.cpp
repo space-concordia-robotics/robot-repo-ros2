@@ -307,8 +307,7 @@ void MapWidget::draw() {
 
     handleResize();
 
-    // TODO 2026-08-10 (Will Free): check if entire application is focused, not just the window.
-    const auto focused = ImGui::IsWindowFocused();
+    const auto focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_AnyWindow);
 
     if (!focused && focused != this->focused) {
         renderer_frontend->getRenderer().reduceMemoryUse();
