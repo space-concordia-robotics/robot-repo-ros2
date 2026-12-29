@@ -18,6 +18,7 @@ public:
     explicit NavsatFixLayerManager(ImApplication& application, MapWidget& widget);
 
     ~NavsatFixLayerManager() override;
+
     NavsatFixLayerManager(NavsatFixLayerManager&& other) = delete;
     NavsatFixLayerManager(const NavsatFixLayerManager& other) = delete;
 

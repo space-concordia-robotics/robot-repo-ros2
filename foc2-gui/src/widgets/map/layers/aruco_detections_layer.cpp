@@ -38,21 +38,6 @@ ArucoMarkerLayerManager::~ArucoMarkerLayerManager() {
     ASSERT(marker_source == nullptr, "Destructor was called, but marker source was not reset");
 }
 
-ArucoMarkerLayerManager::ArucoMarkerLayerManager(ArucoMarkerLayerManager&& other) noexcept // NOLINT(*-exception-escape)
-    : MaplibreLayerManager(std::move(other)),
-      subscription(std::move(other.subscription)) {
-    std::scoped_lock lock(other.mutex, mutex);
-
-    // TODO 2026-12-02 (Will Free): the move operator here can throw, so clang complains
-    marker_tree = std::move(other.marker_tree); // NOLINT(*-prefer-member-initializer)
-    detected_markers = std::move(other.detected_markers); // NOLINT(*-prefer-member-initializer)
-
-    has_update = std::exchange(other.has_update, false);
-
-    marker_source = std::exchange(other.marker_source, nullptr);
-    marker_layer = std::exchange(other.marker_layer, nullptr);
-}
-
 void ArucoMarkerLayerManager::install(mln::style::Style& style) {
     std::scoped_lock lock(mutex);
 

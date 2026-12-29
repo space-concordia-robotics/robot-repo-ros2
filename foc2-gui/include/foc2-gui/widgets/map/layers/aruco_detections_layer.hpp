@@ -40,7 +40,8 @@ public:
     explicit ArucoMarkerLayerManager(ImApplication& application, MapWidget& widget);
 
     ~ArucoMarkerLayerManager() override;
-    ArucoMarkerLayerManager(ArucoMarkerLayerManager&& other) noexcept;
+
+    ArucoMarkerLayerManager(ArucoMarkerLayerManager&& other) = delete;
     ArucoMarkerLayerManager(const ArucoMarkerLayerManager& other) = delete;
 
     ArucoMarkerLayerManager& operator=(const ArucoMarkerLayerManager& other) = delete;
